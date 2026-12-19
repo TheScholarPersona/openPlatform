@@ -193,7 +193,7 @@
                             <exclude>**/*IT.java</exclude>
                         </excludes>
                         <!-- Mockito as Java agent, required for inline mocking on JDK 21+ -->
-                        <argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
+                        <argLine>@{argLine} -XX:+EnableDynamicAgentLoading --enable-native-access=ALL-UNNAMED</argLine>
                     </configuration>
                 </plugin>
                 <plugin>
@@ -207,7 +207,7 @@
                         <skipITs>${skipITs}</skipITs>
                         <!-- Use the jar of the module itself instead of target/classes (Spring Boot repackage aware) -->
                         <classesDirectory>${project.build.outputDirectory}</classesDirectory>
-                        <argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
+                        <argLine>@{argLine} -XX:+EnableDynamicAgentLoading --enable-native-access=ALL-UNNAMED</argLine>
                     </configuration>
                     <executions>
                         <execution>

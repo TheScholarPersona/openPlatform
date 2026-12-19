@@ -1,0 +1,10 @@
+OpenPlatform
+Copyright 2026 the OpenPlatform authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product contains software derived from OpenWMS.org
+(https://github.com/openwms), Copyright 2005-2025 the original author or authors,
+licensed under the Apache License, Version 2.0. Derived files carry the original
+copyright notice and a modification notice. See THIRD_PARTY.md and
+docs/openwms-baseline.md for details.

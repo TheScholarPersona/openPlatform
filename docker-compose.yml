@@ -1,0 +1,103 @@
+# Local, isolated development and test environment of OpenPlatform.
+# Not intended for production. Start: ./scripts/init-env.sh && ./mvnw -DskipTests package && docker compose up -d --build --wait
+name: ${COMPOSE_PROJECT_NAME:-openplatform}
+
+services:
+  postgres:
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run ./scripts/init-env.sh}
+      OPENPLATFORM_DB_NAME: ${OPENPLATFORM_DB_NAME}
+      OPENPLATFORM_DB_USERNAME: ${OPENPLATFORM_DB_USERNAME}
+      OPENPLATFORM_DB_PASSWORD: ${OPENPLATFORM_DB_PASSWORD:?run ./scripts/init-env.sh}
+      CAMUNDA_DB_NAME: ${CAMUNDA_DB_NAME}
+      CAMUNDA_DB_USERNAME: ${CAMUNDA_DB_USERNAME}
+      CAMUNDA_DB_PASSWORD: ${CAMUNDA_DB_PASSWORD:?run ./scripts/init-env.sh}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${OPENPLATFORM_DB_NAME} && pg_isready -U postgres -d ${CAMUNDA_DB_NAME}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.2-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run ./scripts/init-env.sh}
+    ports:
+      - "127.0.0.1:${RABBITMQ_HOST_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_HOST_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+    restart: unless-stopped
+
+  camunda:
+    # Camunda 8 Orchestration Cluster: Zeebe engine, Operate, Tasklist, Admin. Camunda License 1.0 (see THIRD_PARTY.md)
+    image: camunda/camunda:8.10.14
+    environment:
+      CAMUNDA_ADMIN_USERNAME: ${CAMUNDA_ADMIN_USERNAME}
+      CAMUNDA_ADMIN_PASSWORD: ${CAMUNDA_ADMIN_PASSWORD:?run ./scripts/init-env.sh}
+      CAMUNDA_DB_NAME: ${CAMUNDA_DB_NAME}
+      CAMUNDA_DB_USERNAME: ${CAMUNDA_DB_USERNAME}
+      CAMUNDA_DB_PASSWORD: ${CAMUNDA_DB_PASSWORD:?run ./scripts/init-env.sh}
+    ports:
+      - "127.0.0.1:${CAMUNDA_GRPC_HOST_PORT:-26500}:26500"
+      - "127.0.0.1:${CAMUNDA_HTTP_HOST_PORT:-8088}:8080"
+      - "127.0.0.1:${CAMUNDA_MANAGEMENT_HOST_PORT:-9600}:9600"
+    volumes:
+      - camunda-data:/usr/local/camunda/data
+      - ./infrastructure/camunda/application.yaml:/usr/local/camunda/config/application.yaml:ro
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9600 && printf \"GET /actuator/health/status HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && head -n 1 <&3 | grep -q \" 200 \"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  openplatform:
+    build:
+      context: .
+    image: openplatform/openplatform:0.1.0-SNAPSHOT
+    environment:
+      OPENPLATFORM_DB_URL: jdbc:postgresql://postgres:5432/${OPENPLATFORM_DB_NAME}
+      OPENPLATFORM_DB_USERNAME: ${OPENPLATFORM_DB_USERNAME}
+      OPENPLATFORM_DB_PASSWORD: ${OPENPLATFORM_DB_PASSWORD}
+      OPENPLATFORM_RABBITMQ_HOST: rabbitmq
+      OPENPLATFORM_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      OPENPLATFORM_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      CAMUNDA_GRPC_ADDRESS: http://camunda:26500
+      CAMUNDA_REST_ADDRESS: http://camunda:8080
+      OPENPLATFORM_REVIEW_TIMEOUT: ${OPENPLATFORM_REVIEW_TIMEOUT:-PT72H}
+      OPENPLATFORM_SPECIFICATION_GENERATOR: ${OPENPLATFORM_SPECIFICATION_GENERATOR:-deterministic}
+    ports:
+      - "127.0.0.1:${OPENPLATFORM_HTTP_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      camunda:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  camunda-data:

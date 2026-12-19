@@ -1,0 +1,32 @@
+# Camunda 8 Orchestration Cluster (Zeebe, Operate, Tasklist, Admin) for local development.
+# Based on camunda/camunda-distributions docker-compose/versions/camunda-8.10/configuration/application-postgresql.yaml
+# Values in ${...} are resolved from environment variables (see docker-compose.yml).
+camunda:
+  backup:
+    webapps:
+      enabled: false
+  system:
+    cpu-thread-count: "2"
+    io-thread-count: "2"
+  security:
+    authentication:
+      method: "basic"
+      # The API is not protected in the local development setup. Never use this in production.
+      unprotectedApi: true
+    authorizations:
+      enabled: false
+    initialization:
+      users:
+        - username: "${CAMUNDA_ADMIN_USERNAME}"
+          password: "${CAMUNDA_ADMIN_PASSWORD}"
+          name: "OpenPlatform Administrator"
+          email: "admin@openplatform.localhost"
+      defaultRoles.admin.users:
+        - "${CAMUNDA_ADMIN_USERNAME}"
+  data:
+    secondary-storage:
+      type: rdbms
+      rdbms:
+        url: "jdbc:postgresql://postgres:5432/${CAMUNDA_DB_NAME}"
+        username: "${CAMUNDA_DB_USERNAME}"
+        password: "${CAMUNDA_DB_PASSWORD}"
