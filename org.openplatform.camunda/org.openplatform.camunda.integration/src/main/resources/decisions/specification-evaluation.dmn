@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+             id="Definitions_SpecificationEvaluation"
+             name="OpenPlatform: Specification Evaluation"
+             namespace="https://openplatform.org/dmn"
+             exporter="OpenPlatform" exporterVersion="0.1.0"
+             modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <decision id="openplatform-specification-evaluation" name="Evaluate specification">
+    <decisionTable id="DecisionTable_SpecificationEvaluation" hitPolicy="FIRST">
+      <input id="Input_ErrorCount" label="Validation errors">
+        <inputExpression id="InputExpression_ErrorCount" typeRef="number">
+          <text>validation.errorCount</text>
+        </inputExpression>
+      </input>
+      <input id="Input_Coverage" label="Criteria coverage">
+        <inputExpression id="InputExpression_Coverage" typeRef="number">
+          <text>validation.criteriaCoverage</text>
+        </inputExpression>
+      </input>
+      <input id="Input_WarningCount" label="Validation warnings">
+        <inputExpression id="InputExpression_WarningCount" typeRef="number">
+          <text>validation.warningCount</text>
+        </inputExpression>
+      </input>
+      <output id="Output_Decision" label="Decision" name="decision" typeRef="string">
+        <outputValues id="UnaryTests_Decision">
+          <text>"APPROVED","REJECTED","REVIEW"</text>
+        </outputValues>
+      </output>
+      <rule id="Rule_Errors">
+        <description>Any validation error rejects the specification</description>
+        <inputEntry id="Rule_Errors_Errors"><text>&gt; 0</text></inputEntry>
+        <inputEntry id="Rule_Errors_Coverage"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Errors_Warnings"><text>-</text></inputEntry>
+        <outputEntry id="Rule_Errors_Out"><text>"REJECTED"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Coverage">
+        <description>All acceptance criteria must be covered by acceptance tests</description>
+        <inputEntry id="Rule_Coverage_Errors"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Coverage_Coverage"><text>&lt; 1</text></inputEntry>
+        <inputEntry id="Rule_Coverage_Warnings"><text>-</text></inputEntry>
+        <outputEntry id="Rule_Coverage_Out"><text>"REJECTED"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Warnings">
+        <description>Warnings require a manual review</description>
+        <inputEntry id="Rule_Warnings_Errors"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Warnings_Coverage"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Warnings_Warnings"><text>&gt; 0</text></inputEntry>
+        <outputEntry id="Rule_Warnings_Out"><text>"REVIEW"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Approved">
+        <description>Complete and unambiguous specification</description>
+        <inputEntry id="Rule_Approved_Errors"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Approved_Coverage"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Approved_Warnings"><text>-</text></inputEntry>
+        <outputEntry id="Rule_Approved_Out"><text>"APPROVED"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="DMNDiagram_SpecificationEvaluation">
+      <dmndi:DMNShape id="DMNShape_SpecificationEvaluation" dmnElementRef="openplatform-specification-evaluation">
+        <dc:Bounds height="80" width="180" x="160" y="100"/>
+      </dmndi:DMNShape>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

@@ -1,0 +1,28 @@
+{
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "exporter": { "name": "OpenPlatform", "version": "0.1.0" },
+  "schemaVersion": 16,
+  "id": "openplatform-specification-review",
+  "type": "default",
+  "components": [
+    {
+      "id": "Field_Summary",
+      "type": "text",
+      "text": "## Review specification\n\nPlease check the generated specification and the validation findings of the work item."
+    },
+    {
+      "id": "Field_ReviewApproved",
+      "key": "reviewApproved",
+      "label": "Specification approved",
+      "type": "checkbox",
+      "defaultValue": false
+    },
+    {
+      "id": "Field_ReviewComment",
+      "key": "reviewComment",
+      "label": "Comment",
+      "type": "textarea"
+    }
+  ]
+}
