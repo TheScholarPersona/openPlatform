@@ -6,7 +6,7 @@
              id="Definitions_SpecificationEvaluation"
              name="OpenPlatform: Specification Evaluation"
              namespace="https://openplatform.org/dmn"
-             exporter="OpenPlatform" exporterVersion="0.1.0"
+             exporter="OpenPlatform" exporterVersion="0.2.0"
              modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
   <decision id="openplatform-specification-evaluation" name="Evaluate specification">
     <decisionTable id="DecisionTable_SpecificationEvaluation" hitPolicy="FIRST">
@@ -25,6 +25,11 @@
           <text>validation.warningCount</text>
         </inputExpression>
       </input>
+      <input id="Input_GenerationKind" label="Generation kind">
+        <inputExpression id="InputExpression_GenerationKind" typeRef="string">
+          <text>specification.provenance.kind</text>
+        </inputExpression>
+      </input>
       <output id="Output_Decision" label="Decision" name="decision" typeRef="string">
         <outputValues id="UnaryTests_Decision">
           <text>"APPROVED","REJECTED","REVIEW"</text>
@@ -35,6 +40,7 @@
         <inputEntry id="Rule_Errors_Errors"><text>&gt; 0</text></inputEntry>
         <inputEntry id="Rule_Errors_Coverage"><text>-</text></inputEntry>
         <inputEntry id="Rule_Errors_Warnings"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Errors_Kind"><text>-</text></inputEntry>
         <outputEntry id="Rule_Errors_Out"><text>"REJECTED"</text></outputEntry>
       </rule>
       <rule id="Rule_Coverage">
@@ -42,13 +48,23 @@
         <inputEntry id="Rule_Coverage_Errors"><text>-</text></inputEntry>
         <inputEntry id="Rule_Coverage_Coverage"><text>&lt; 1</text></inputEntry>
         <inputEntry id="Rule_Coverage_Warnings"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Coverage_Kind"><text>-</text></inputEntry>
         <outputEntry id="Rule_Coverage_Out"><text>"REJECTED"</text></outputEntry>
+      </rule>
+      <rule id="Rule_AiGenerated">
+        <description>AI generated specifications always require a manual review (controlled automation, ADR-0013)</description>
+        <inputEntry id="Rule_AiGenerated_Errors"><text>-</text></inputEntry>
+        <inputEntry id="Rule_AiGenerated_Coverage"><text>-</text></inputEntry>
+        <inputEntry id="Rule_AiGenerated_Warnings"><text>-</text></inputEntry>
+        <inputEntry id="Rule_AiGenerated_Kind"><text>"AI"</text></inputEntry>
+        <outputEntry id="Rule_AiGenerated_Out"><text>"REVIEW"</text></outputEntry>
       </rule>
       <rule id="Rule_Warnings">
         <description>Warnings require a manual review</description>
         <inputEntry id="Rule_Warnings_Errors"><text>-</text></inputEntry>
         <inputEntry id="Rule_Warnings_Coverage"><text>-</text></inputEntry>
         <inputEntry id="Rule_Warnings_Warnings"><text>&gt; 0</text></inputEntry>
+        <inputEntry id="Rule_Warnings_Kind"><text>-</text></inputEntry>
         <outputEntry id="Rule_Warnings_Out"><text>"REVIEW"</text></outputEntry>
       </rule>
       <rule id="Rule_Approved">
@@ -56,6 +72,7 @@
         <inputEntry id="Rule_Approved_Errors"><text>-</text></inputEntry>
         <inputEntry id="Rule_Approved_Coverage"><text>-</text></inputEntry>
         <inputEntry id="Rule_Approved_Warnings"><text>-</text></inputEntry>
+        <inputEntry id="Rule_Approved_Kind"><text>-</text></inputEntry>
         <outputEntry id="Rule_Approved_Out"><text>"APPROVED"</text></outputEntry>
       </rule>
     </decisionTable>

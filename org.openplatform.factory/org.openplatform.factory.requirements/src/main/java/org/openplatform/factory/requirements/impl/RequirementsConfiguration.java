@@ -15,9 +15,11 @@
  */
 package org.openplatform.factory.requirements.impl;
 
+import org.openplatform.ai.agents.AgentRunner;
 import org.openplatform.factory.requirements.SpecificationService;
 import org.openplatform.factory.requirements.spi.SpecificationGenerator;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -32,6 +34,16 @@ class RequirementsConfiguration {
     @Bean
     SpecificationGenerator deterministicSpecificationGenerator() {
         return new DeterministicSpecificationGenerator();
+    }
+
+    /**
+     * The AI generator is only created when it is selected, so that no model configuration is needed otherwise.
+     */
+    @Bean
+    @ConditionalOnProperty(name = "openplatform.factory.requirements.generator", havingValue = BusinessAnalystSpecificationGenerator.NAME)
+    SpecificationGenerator businessAnalystSpecificationGenerator(AgentRunner agentRunner,
+            @Value("${openplatform.factory.requirements.agent:business-analyst}") String agentId) {
+        return new BusinessAnalystSpecificationGenerator(agentRunner, agentId);
     }
 
     @Bean

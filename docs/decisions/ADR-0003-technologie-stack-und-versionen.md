@@ -2,6 +2,7 @@
 
 - Status: Akzeptiert
 - Datum: 2026-12-19
+- Ergänzt durch: ADR-0012 (Spring AI 2.0.4)
 
 ## Kontext
 
@@ -25,6 +26,7 @@ Camunda-Distributionen.
 | RabbitMQ | 4.2 (Image `rabbitmq:4.2-management-alpine`), Spring AMQP 4.1.x | |
 | JUnit | 6.0.x (über Boot-BOM) | |
 | ArchUnit | 1.5.1 | aktuell; OpenWMS 1.4.1 |
+| Spring AI (ab 0.2) | 2.0.4 | gebaut gegen Spring Boot 4.1.4, siehe ADR-0012 |
 | Testcontainers | 2.0.5 (über Boot-BOM) | |
 | Docker Compose | Spezifikation v2 | getestet mit Compose 5.7 |
 | Basis-Image | `eclipse-temurin:25.0.5.1_2-jre` | fest gepinnt |
@@ -37,7 +39,7 @@ Camunda-Lizenz: Die Client-Bibliotheken (SDK, Starter, Process Test) stehen unte
 Nicht-Produktionsumgebungen (Entwicklung, Test, Staging) ohne Lizenzschlüssel. Für den Produktivbetrieb ist eine
 kommerzielle Lizenz von Camunda erforderlich. OpenPlatform verteilt das Image nicht, sondern referenziert es nur.
 
-Spätere Erweiterungen (Spring AI/LangChain4j, MCP, React, Keycloak, OpenTelemetry, Prometheus, Grafana) werden mit
+Spätere Erweiterungen (MCP, React, Keycloak, OpenTelemetry, Prometheus, Grafana) werden mit
 eigener Kompatibilitätsprüfung beim ersten Einsatz entschieden.
 
 ## Konsequenzen

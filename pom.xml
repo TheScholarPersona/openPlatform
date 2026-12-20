@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.openplatform</groupId>
         <artifactId>org.openplatform.parent</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.2.0-SNAPSHOT</version>
         <relativePath>org.openplatform.parent/pom.xml</relativePath>
     </parent>
 
@@ -20,6 +20,7 @@
         <module>org.openplatform.parent</module>
         <module>org.openplatform.core</module>
         <module>org.openplatform.common</module>
+        <module>org.openplatform.ai</module>
         <module>org.openplatform.factory</module>
         <module>org.openplatform.camunda</module>
         <module>org.openplatform.app</module>

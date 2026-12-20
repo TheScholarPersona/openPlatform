@@ -73,7 +73,7 @@ class RuleBasedSpecificationValidatorTest {
         var spec = new Specification("r", "T", "s",
                 List.of(new Specification.Requirement("REQ-1", "Kriterium A", "ACCEPTANCE_CRITERION")),
                 List.of(new Specification.AcceptanceTest("AT-1", "Kriterium A", List.of("REQ-1", "REQ-99"))),
-                List.of(), "faulty", "0");
+                List.of(), "faulty", "0", null);
 
         var report = testee.validate(request, spec);
 
@@ -81,5 +81,23 @@ class RuleBasedSpecificationValidatorTest {
         assertThat(report.criteriaCoverage()).isEqualTo(0.5);
         assertThat(report.findings()).extracting(Finding::code)
                 .contains("SPEC_CRITERION_NOT_COVERED", "SPEC_UNKNOWN_REQUIREMENT_REFERENCE");
+    }
+
+    @Test
+    void shouldDetectStructuralErrors() {
+        var request = new SpecificationRequest("r", "T", "Erstelle eine Website mit Kontaktformular.", List.of("Kriterium A"));
+        var spec = new Specification("r", "T", "s",
+                List.of(new Specification.Requirement("REQ-1", "Kriterium A", "ACCEPTANCE_CRITERION"),
+                        new Specification.Requirement("REQ-1", " ", "DESCRIPTION")),
+                List.of(new Specification.AcceptanceTest("AT-1", "Kriterium A", List.of("REQ-1")),
+                        new Specification.AcceptanceTest("AT-1", null, List.of())),
+                List.of(), "faulty", "0", null);
+
+        var report = testee.validate(request, spec);
+
+        assertThat(report.valid()).isFalse();
+        assertThat(report.criteriaCoverage()).isEqualTo(1.0);
+        assertThat(report.findings()).extracting(Finding::code).contains("SPEC_INVALID_REQUIREMENT_ID",
+                "SPEC_EMPTY_REQUIREMENT", "SPEC_INVALID_TEST_ID", "SPEC_TEST_WITHOUT_REQUIREMENT");
     }
 }

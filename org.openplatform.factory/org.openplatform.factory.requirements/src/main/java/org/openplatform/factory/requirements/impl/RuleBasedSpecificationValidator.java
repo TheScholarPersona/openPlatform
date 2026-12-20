@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
  */
 class RuleBasedSpecificationValidator {
 
-    static final String NAME = "rule-based-v1";
+    static final String NAME = "rule-based-v2";
     /** Terms that make a requirement hard to verify (German and English). */
     static final List<String> VAGUE_TERMS = List.of("schnell", "einfach", "benutzerfreundlich", "intuitiv", "modern",
             "schön", "flexibel", "usw", "fast", "easy", "user-friendly", "intuitive", "nice", "flexible", "etc");
@@ -52,6 +52,7 @@ class RuleBasedSpecificationValidator {
             findings.add(new Finding(Severity.ERROR, "SPEC_NO_ACCEPTANCE_CRITERIA",
                     "The order has no acceptance criteria, the result cannot be verified"));
         }
+        structure(spec, findings);
         var requirementIds = spec.requirements().stream().map(Specification.Requirement::id).collect(Collectors.toSet());
         spec.acceptanceTests().forEach(test -> test.verifies().stream()
                 .filter(id -> !requirementIds.contains(id))
@@ -65,6 +66,35 @@ class RuleBasedSpecificationValidator {
                     "The specification contains %d open question(s)".formatted(spec.openQuestions().size())));
         }
         return ValidationReport.of(findings, coverage, NAME);
+    }
+
+    /**
+     * Structural checks that matter for generators that are not deterministic (AI agents): unique ids, no empty
+     * requirements, every acceptance test verifies something.
+     */
+    private static void structure(Specification spec, List<Finding> findings) {
+        var ids = new HashSet<String>();
+        for (var requirement : spec.requirements()) {
+            if (requirement.id() == null || requirement.id().isBlank() || !ids.add(requirement.id())) {
+                findings.add(new Finding(Severity.ERROR, "SPEC_INVALID_REQUIREMENT_ID",
+                        "Requirement id '%s' is missing or not unique".formatted(requirement.id())));
+            }
+            if (requirement.text() == null || requirement.text().isBlank()) {
+                findings.add(new Finding(Severity.ERROR, "SPEC_EMPTY_REQUIREMENT",
+                        "Requirement %s has no text".formatted(requirement.id())));
+            }
+        }
+        var testIds = new HashSet<String>();
+        for (var test : spec.acceptanceTests()) {
+            if (test.id() == null || test.id().isBlank() || !testIds.add(test.id())) {
+                findings.add(new Finding(Severity.ERROR, "SPEC_INVALID_TEST_ID",
+                        "Acceptance test id '%s' is missing or not unique".formatted(test.id())));
+            }
+            if (test.verifies().isEmpty()) {
+                findings.add(new Finding(Severity.ERROR, "SPEC_TEST_WITHOUT_REQUIREMENT",
+                        "Acceptance test %s verifies no requirement".formatted(test.id())));
+            }
+        }
     }
 
     private static double coverage(SpecificationRequest request, Specification spec, List<Finding> findings) {
@@ -95,6 +125,6 @@ class RuleBasedSpecificationValidator {
     }
 
     private static String normalize(String text) {
-        return text.strip().toLowerCase(Locale.ROOT);
+        return text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
     }
 }

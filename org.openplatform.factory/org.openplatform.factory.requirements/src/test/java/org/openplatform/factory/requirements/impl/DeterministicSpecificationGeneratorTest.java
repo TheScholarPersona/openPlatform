@@ -16,6 +16,7 @@
 package org.openplatform.factory.requirements.impl;
 
 import org.junit.jupiter.api.Test;
+import org.openplatform.factory.requirements.Specification;
 import org.openplatform.factory.requirements.SpecificationRequest;
 
 import java.util.List;
@@ -35,6 +36,7 @@ class DeterministicSpecificationGeneratorTest {
         var spec = testee.generate(request);
 
         assertThat(spec.reference()).isEqualTo("ref-1");
+        assertThat(spec.provenance().kind()).isEqualTo(Specification.GenerationKind.DETERMINISTIC);
         assertThat(spec.summary()).isEqualTo("Projektwebsite erstellen: Erstelle eine Website mit Kontaktformular.");
         assertThat(spec.requirements()).hasSize(3);
         assertThat(spec.requirements().getFirst().source()).isEqualTo("DESCRIPTION");

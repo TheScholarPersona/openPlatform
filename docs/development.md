@@ -50,10 +50,28 @@ Prozessstart, Problem Details.
 
 ## Einen Spezifikationsgenerator (z. B. KI-Agent) hinzufügen
 
-1. `SpecificationGenerator` implementieren (eigenes Modul oder `factory.requirements`), als Spring Bean registrieren.
-2. Eindeutigen `name()` vergeben und per `OPENPLATFORM_SPECIFICATION_GENERATOR` auswählen.
-3. Vertrag beachten: keine Seiteneffekte, technische Fehler werfen (Retry), fachliche Fehler als
-   `SpecificationGenerationException`. Das Ergebnis wird unabhängig validiert, der Generator kann das nicht ändern.
+1. `SpecificationGenerator` (SPI in `factory.requirements`) im `impl`-Paket implementieren, Bean in
+   `RequirementsConfiguration` registrieren (bei externen Abhängigkeiten mit `@ConditionalOnProperty`).
+2. Auswahl über `openplatform.factory.requirements.generator=<name>`.
+3. Der Generator speichert nichts und ändert keine Zustände; das Ergebnis prüft immer der unabhängige Validator. Für
+   KI-Generatoren `Specification.provenance` mit `GenerationKind.AI` setzen, damit die DMN-Regel die manuelle Prüfung
+   erzwingt.
+
+## Einen KI-Agenten hinzufügen (ab 0.2)
+
+1. Arbeitsanweisung mit Ein- und Ausgabeformat als Datei im Klassenpfad des Fachmoduls anlegen (z. B.
+   `src/main/resources/agents/<id>.md`, Englisch).
+2. Profil unter `openplatform.ai.agents.profiles.<id>` konfigurieren (Rolle, Version, Modellprofil, Kosten- und
+   Zeitlimit). Bei jeder Änderung der Anweisung die `version` erhöhen; sie wird mit jedem Ergebnis gespeichert.
+3. Im Fachmodul `AgentRunner.run(id, input, OutputRecord.class)` aufrufen und `AgentRunException` in einen fachlichen
+   Fehler übersetzen. `ModelUnavailableException` nicht abfangen (technischer Fehler → Retry/Incident).
+4. Tests ohne Anbieter: `AgentRunner` stubben (Unit-Test) bzw. `FakeModelServer` verwenden (Integrationstest).
+
+## Einen Modellanbieter hinzufügen
+
+Nur im Modul `ai.models`: `ModelsProperties.Provider` erweitern und in `ChatModelFactory` das Spring-AI-`ChatModel`
+erzeugen. Kein anderes Modul darf Spring AI oder ein Anbieter-SDK verwenden (ArchUnit `onlyModelModuleUsesProviderSdks`).
+Die Adapter werden mit `ProviderAdapterTest` gegen einen lokalen Fake-Server geprüft.
 
 ## Datenbankmigrationen
 

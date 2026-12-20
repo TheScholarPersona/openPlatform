@@ -13,7 +13,7 @@
 
     <groupId>org.openplatform</groupId>
     <artifactId>org.openplatform.parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>OpenPlatform :: Parent</name>
     <description>Central build configuration (dependency and plugin management) of OpenPlatform</description>
@@ -40,6 +40,8 @@
         <spring-boot.version>4.1.4</spring-boot.version>
         <camunda.version>8.10.14</camunda.version>
         <archunit.version>1.5.1</archunit.version>
+        <!-- Spring AI 2.0.x is built against Spring Boot 4.1.x (2.1.x requires Boot 4.2), see ADR-0012 -->
+        <spring-ai.version>2.0.4</spring-ai.version>
 
         <!-- Plugin versions; aligned with spring-boot-dependencies ${spring-boot.version} -->
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
@@ -81,6 +83,16 @@
             </dependency>
             <dependency>
                 <groupId>org.openplatform</groupId>
+                <artifactId>org.openplatform.ai.models</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.openplatform</groupId>
+                <artifactId>org.openplatform.ai.agents</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.openplatform</groupId>
                 <artifactId>org.openplatform.factory.requirements</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -95,6 +107,13 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
                 <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

@@ -15,6 +15,7 @@
  */
 package org.openplatform.factory.requirements;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -28,10 +29,12 @@ import java.util.List;
  * @param openQuestions Open questions to clarify with the requester
  * @param generator Name of the generator that created this specification
  * @param generatorVersion Version of the generator
+ * @param provenance How the specification was produced (kind, agent, model, cost); used by the evaluation, e.g. AI
+ * generated specifications always require a manual review
  */
 public record Specification(String reference, String title, String summary, List<Requirement> requirements,
                             List<AcceptanceTest> acceptanceTests, List<String> openQuestions, String generator,
-                            String generatorVersion) {
+                            String generatorVersion, Provenance provenance) {
 
     public Specification {
         requirements = requirements == null ? List.of() : List.copyOf(requirements);
@@ -60,6 +63,45 @@ public record Specification(String reference, String title, String summary, List
 
         public AcceptanceTest {
             verifies = verifies == null ? List.of() : List.copyOf(verifies);
+        }
+    }
+
+    /**
+     * How a specification was produced.
+     */
+    public enum GenerationKind {
+        /** Rule based, reproducible. */
+        DETERMINISTIC,
+        /** Produced by an AI agent with a language model. */
+        AI
+    }
+
+    /**
+     * Provenance of a specification. For AI generated specifications it records agent, model, token usage and cost.
+     *
+     * @param kind Generation kind
+     * @param agent Agent id ({@literal null} for deterministic generators)
+     * @param agentVersion Version of the agent profile
+     * @param provider Model provider
+     * @param model Model that produced the specification
+     * @param attempts Number of model requests
+     * @param inputTokens Input tokens
+     * @param outputTokens Output tokens
+     * @param usageEstimated {@literal true} if the token usage was estimated
+     * @param cost Cost of the generation
+     * @param currency Currency of the cost
+     * @param durationMillis Duration of the generation in milliseconds
+     */
+    public record Provenance(GenerationKind kind, String agent, String agentVersion, String provider, String model,
+                             int attempts, long inputTokens, long outputTokens, boolean usageEstimated, BigDecimal cost,
+                             String currency, long durationMillis) {
+
+        /**
+         * @return The provenance of a deterministic generator
+         */
+        public static Provenance deterministic() {
+            return new Provenance(GenerationKind.DETERMINISTIC, null, null, null, null, 0, 0, 0, false, BigDecimal.ZERO,
+                    null, 0);
         }
     }
 }

@@ -39,21 +39,29 @@ import static org.openplatform.camunda.integration.ProcessConstants.VAR_VALIDATI
 import static org.openplatform.camunda.integration.ProcessConstants.VAR_WORK_ITEM_ID;
 
 /**
- * Job workers of the requirements engineering steps. Both are free of side effects and deterministic for the same
- * input, a repeated execution therefore leads to the same result (idempotent).
+ * Job workers of the requirements engineering steps. Both are free of side effects with respect to OpenPlatform state.
+ * Validation is deterministic; generation is deterministic for the rule based generator, an AI generator may return a
+ * different specification on a repeated execution, but only the result of the bound process instance is stored.
  * <p>
  * Must be public: the Camunda SDK invokes the worker methods reflectively.
  */
 @Component
 public class SpecificationJobWorkers {
 
+    static final long GENERATION_JOB_TIMEOUT_MILLIS = 10 * 60 * 1000L;
+    static final int MAX_PARALLEL_GENERATIONS = 4;
     private final SpecificationService specificationService;
 
     SpecificationJobWorkers(SpecificationService specificationService) {
         this.specificationService = specificationService;
     }
 
-    @JobWorker(type = JOB_GENERATE_SPECIFICATION)
+    /**
+     * Generation may call a language model. The job timeout must exceed the time limit of the agent (default 180 s),
+     * otherwise the job would be handed to another worker while the first one is still running; the number of
+     * parallel generations is limited to bound the cost.
+     */
+    @JobWorker(type = JOB_GENERATE_SPECIFICATION, timeout = GENERATION_JOB_TIMEOUT_MILLIS, maxJobsActive = MAX_PARALLEL_GENERATIONS)
     public Map<String, Object> generate(@Variable(name = VAR_WORK_ITEM_ID) String workItemId,
                                         @Variable(name = VAR_TITLE) String title,
                                         @Variable(name = VAR_DESCRIPTION) String description,

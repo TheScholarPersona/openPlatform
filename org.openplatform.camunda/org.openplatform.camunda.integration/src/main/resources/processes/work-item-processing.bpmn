@@ -17,7 +17,7 @@
   <bpmn:process id="openplatform-work-item-processing" name="OpenPlatform: Work Item Processing" isExecutable="true">
     <bpmn:documentation>A development order (WorkItem) is accepted, a specification is generated, independently validated, evaluated (DMN) and the result is stored.</bpmn:documentation>
     <bpmn:extensionElements>
-      <zeebe:versionTag value="0.1.0"/>
+      <zeebe:versionTag value="0.2.0"/>
     </bpmn:extensionElements>
 
     <bpmn:startEvent id="StartEvent_WorkItemSubmitted" name="WorkItem submitted">
@@ -51,6 +51,12 @@
     </bpmn:serviceTask>
 
     <bpmn:boundaryEvent id="Boundary_GenerationFailed" name="Generation failed" attachedToRef="Task_GenerateSpecification">
+      <bpmn:extensionElements>
+        <!-- Variables of a BPMN error are local to the catching event; propagate the reason to the process -->
+        <zeebe:ioMapping>
+          <zeebe:output source="=failureReason" target="failureReason"/>
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
       <bpmn:outgoing>Flow_ToMarkFailed</bpmn:outgoing>
       <bpmn:errorEventDefinition id="ErrorEventDefinition_GenerationFailed" errorRef="Error_GenerationFailed"/>
     </bpmn:boundaryEvent>

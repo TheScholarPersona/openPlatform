@@ -84,6 +84,30 @@ public final class ModuleRules {
             .allowEmptyShould(true);
 
     /**
+     * Model provider SDKs are an integration technology like Camunda. Only the model abstraction module may use them,
+     * so that providers stay exchangeable (ADR-0012).
+     */
+    @ArchTest
+    public static final ArchRule onlyModelModuleUsesProviderSdks = noClasses()
+            .that().resideInAPackage("org.openplatform..")
+            .and().resideOutsideOfPackages("org.openplatform.ai.models..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework.ai..", "com.openai..", "com.anthropic..")
+            .because("AI providers must be exchangeable without changes outside the model module (ADR-0012)")
+            .allowEmptyShould(true);
+
+    /**
+     * The AI modules provide generic agent capabilities. They know neither business objects nor the orchestration,
+     * therefore an agent cannot change states, store results or influence the workflow (ADR-0006, ADR-0013).
+     */
+    @ArchTest
+    public static final ArchRule aiModulesAreIndependentOfBusinessAndOrchestration = noClasses()
+            .that().resideInAPackage("org.openplatform.ai..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.openplatform.common..", "org.openplatform.factory..",
+                    "org.openplatform.camunda..", "org.openplatform.app..")
+            .because("AI agents must not change states or bypass quality controls on their own (ADR-0006)")
+            .allowEmptyShould(true);
+
+    /**
      * Implementation packages are internal to their module.
      */
     @ArchTest

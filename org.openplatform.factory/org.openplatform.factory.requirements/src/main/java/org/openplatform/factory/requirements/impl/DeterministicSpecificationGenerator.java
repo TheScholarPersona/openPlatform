@@ -76,7 +76,7 @@ class DeterministicSpecificationGenerator implements SpecificationGenerator {
         }
         var summary = sentences.isEmpty() ? request.title().strip() : request.title().strip() + ": " + sentences.getFirst();
         return new Specification(request.reference(), request.title().strip(), summary, requirements, tests,
-                openQuestions, NAME, VERSION);
+                openQuestions, NAME, VERSION, Specification.Provenance.deterministic());
     }
 
     static List<String> sentences(String text) {

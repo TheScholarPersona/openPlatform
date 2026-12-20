@@ -67,6 +67,16 @@ class ApplicationArchitectureTest {
     }
 
     @Test
+    void onlyModelModuleUsesProviderSdks() {
+        ModuleRules.onlyModelModuleUsesProviderSdks.check(classes);
+    }
+
+    @Test
+    void aiModulesAreIndependentOfBusinessAndOrchestration() {
+        ModuleRules.aiModulesAreIndependentOfBusinessAndOrchestration.check(classes);
+    }
+
+    @Test
     void implPackagesAreModuleInternal() {
         ModuleRules.implPackagesAreModuleInternal.check(classes);
     }

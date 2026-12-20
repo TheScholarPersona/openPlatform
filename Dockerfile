@@ -8,7 +8,7 @@ RUN java -Djarmode=tools -jar app.jar extract --layers --launcher --destination 
 
 FROM eclipse-temurin:25.0.5.1_2-jre
 LABEL org.opencontainers.image.title="OpenPlatform" \
-      org.opencontainers.image.version="0.1.0-SNAPSHOT" \
+      org.opencontainers.image.version="0.2.0-SNAPSHOT" \
       org.opencontainers.image.licenses="Apache-2.0"
 RUN groupadd --system openplatform && useradd --system --gid openplatform --no-create-home openplatform
 WORKDIR /app

@@ -2,6 +2,7 @@
 
 - Status: Akzeptiert
 - Datum: 2026-12-19
+- Ergänzt durch: ADR-0012, ADR-0013 (Umsetzung des ersten Agenten in 0.2)
 
 ## Kontext
 

@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.openplatform</groupId>
         <artifactId>org.openplatform.parent</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.2.0-SNAPSHOT</version>
         <relativePath>../../org.openplatform.parent/pom.xml</relativePath>
     </parent>
 
@@ -21,8 +21,16 @@
             <artifactId>org.openplatform.core.util</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.openplatform</groupId>
+            <artifactId>org.openplatform.ai.agents</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

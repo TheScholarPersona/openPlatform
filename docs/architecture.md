@@ -1,11 +1,15 @@
-# Architektur von OpenPlatform 0.1
+# Architektur von OpenPlatform 0.2
 
 ## Ziel und Umfang
 
 Version 0.1 schafft die technische Basis der Software Factory: eine lokal lauffähige, modular aufgebaute Anwendung, in
 der ein Entwicklungsauftrag (WorkItem) von einem Camunda-8-Prozess entgegengenommen, verarbeitet, geprüft und
-abgeschlossen wird. Die Spezifikation wird noch deterministisch erzeugt; ein KI-Agent kann später über eine
-definierte Schnittstelle eingebunden werden (ADR-0006).
+abgeschlossen wird.
+
+Version 0.2 ergänzt den ersten echten KI-Agenten: Der Agent „Business Analyst“ erzeugt die Spezifikation über ein
+austauschbares Sprachmodell (ADR-0012, ADR-0013). Der deterministische Generator bleibt Standard und Rückfallebene;
+der Agent wird über das Spring-Profil `ai` aktiviert. Jedes KI-Ergebnis wird unabhängig validiert und muss immer
+manuell freigegeben werden.
 
 ## Systemkontext
 
@@ -23,12 +27,13 @@ flowchart LR
     Camunda -- "Secondary Storage (RDBMS)" --> PG
     App -- "Status-Events" --> MQ
     Reviewer["Reviewer"] -- "Tasklist" --> Camunda
+    App -. "nur Profil ai: HTTPS" .-> LLM["Sprachmodell<br/>OpenAI-kompatibel oder Anthropic"]
 ```
 
 ## Modulstruktur
 
-Die Zielstruktur aus dem Entwicklungsauftrag wird schrittweise aufgebaut. In 0.1 existieren nur die Module, die für
-den ersten Prozess benötigt werden (ADR-0002):
+Die Zielstruktur aus dem Entwicklungsauftrag wird schrittweise aufgebaut. Es existieren nur Module, die ein konkreter
+Anwendungsfall benötigt (ADR-0002); in 0.2 kamen `ai.models` und `ai.agents` hinzu:
 
 | Modul | Zweck | Abhängigkeiten |
 |---|---|---|
@@ -36,7 +41,9 @@ den ersten Prozess benötigt werden (ADR-0002):
 | `org.openplatform.core.util` | Ausnahmetypen, RFC-9457-Fehlerbehandlung, Hilfsfunktionen | Spring Web (optional) |
 | `org.openplatform.core.test.arch` | Gemeinsame ArchUnit-Regeln, laufen in jedem Modul | ArchUnit |
 | `org.openplatform.common.workitems` | Geschäftsobjekt WorkItem: REST-API, Persistenz, Idempotenz, Outbox, Events | core.util |
-| `org.openplatform.factory.requirements` | Spezifikation erzeugen (SPI) und unabhängig validieren | core.util |
+| `org.openplatform.ai.models` | Anbieterneutraler Zugriff auf Sprachmodelle, Token- und Kostenerfassung (Spring AI nur hier) | Spring AI, OpenAI-/Anthropic-SDK |
+| `org.openplatform.ai.agents` | Agentenprofile, kontrollierte Agentenlaufzeit (Kosten-/Zeitlimit, Ausgabeformat) | ai.models, core.util |
+| `org.openplatform.factory.requirements` | Spezifikation erzeugen (SPI, deterministisch oder Agent „Business Analyst“) und unabhängig validieren | core.util, ai.agents |
 | `org.openplatform.camunda.integration` | BPMN/DMN/Formular, Job Worker, Prozessstart-Adapter | workitems, requirements, Camunda SDK |
 | `org.openplatform.app` | Ausführbare Spring-Boot-Anwendung, Konfiguration, Ende-zu-Ende-Tests | alle Module |
 
@@ -46,14 +53,18 @@ Abhängigkeitsrichtung (zyklenfrei, durch ArchUnit geprüft):
 flowchart BT
     util[core.util]
     workitems[common.workitems] --> util
+    models[ai.models]
+    agents[ai.agents] --> models
+    agents --> util
     requirements[factory.requirements] --> util
+    requirements --> agents
     camunda[camunda.integration] --> workitems
     camunda --> requirements
     app[app] --> camunda
 ```
 
-`factory.requirements` kennt weder WorkItems noch Camunda. Dadurch kann ein Generator (künftig ein KI-Agent) keine
-Zustände verändern oder Prüfungen umgehen. `common.workitems` kennt Camunda nicht, sondern definiert den
+`factory.requirements` kennt weder WorkItems noch Camunda, und die `ai`-Module kennen weder Fachmodule noch die
+Orchestrierung (ArchUnit). Dadurch kann ein Generator oder KI-Agent keine Zustände verändern oder Prüfungen umgehen. `common.workitems` kennt Camunda nicht, sondern definiert den
 Erweiterungspunkt `ProcessStartPublisher` (SPI), den das Camunda-Modul implementiert.
 
 ### Paketkonvention je Modul (von OpenWMS übernommen)
@@ -117,6 +128,7 @@ Die Übergänge sind in `WorkItemStatus.canTransitionTo` festgelegt; die Entitä
 |---|---|---|---|
 | > 0 | – | – | REJECTED |
 | – | < 1 | – | REJECTED |
+| – | – | – | REVIEW, wenn `specification.provenance.kind = "AI"` (ab 0.2) |
 | – | – | > 0 | REVIEW |
 | – | – | – | APPROVED |
 
@@ -144,7 +156,7 @@ Die Fachregel, wie aus Entscheidung und Review der Endstatus wird, liegt bewusst
 |---|---|
 | `POST /api/v1/work-items` | Optionaler Header `Idempotency-Key` (eindeutiger DB-Index + SHA-256 des Inhalts). Wiederholung → `200` mit `Idempotent-Replayed: true`; anderer Inhalt → `409 IDEMPOTENCY_KEY_REUSED`. Parallele Anfragen werden über die Unique-Constraint aufgelöst. |
 | Start processing | Gleiche Prozessinstanz → keine Änderung; andere Instanz oder Endzustand → BPMN-Fehler |
-| Generate/Validate | Frei von Seiteneffekten und deterministisch |
+| Generate/Validate | Frei von Seiteneffekten. Validierung und deterministischer Generator sind deterministisch; der KI-Agent kann bei erneuter Zustellung ein anderes Ergebnis liefern (und kostet erneut), gespeichert wird nur das Ergebnis der gebundenen Instanz |
 | Store result / Mark failed | Gleiche Instanz und gleicher Endstatus → keine Änderung; sonst BPMN-Fehler (Incident) |
 | Datenbank | Optimistisches Locking (`@Version`) |
 
@@ -156,11 +168,13 @@ Die Fachregel, wie aus Entscheidung und Review der Endstatus wird, liegt bewusst
 | Technischer Fehler im Worker (DB, Netzwerk) | Exception → Job wird mit Backoff (5 s) erneut zugestellt (3–5 Versuche je Task), danach Incident in Operate |
 | Camunda beim Start nicht erreichbar | Outbox-Retry mit exponentiellem Backoff, danach `FAILED` |
 | REST-Fehler | RFC 9457 Problem Details mit `errorCode` (`OpenPlatformExceptionHandler`), Validierungsfehler `400` |
+| KI-Agent: Kosten-/Zeitlimit, ungültige Ausgabe | fachlicher Fehler `SPECIFICATION_GENERATION_FAILED` → `FAILED` mit Grund und bisherigen Kosten |
+| KI-Anbieter nicht erreichbar | technischer Fehler → 3 Retries, danach Incident |
 | Review nicht rechtzeitig | Timer-Boundary-Event (`openplatform.camunda.review-timeout`, Standard 72 h) → `REJECTED` |
 
 ### Prozessversionierung
 
-Das Prozessmodell trägt einen `versionTag` (`0.1.0`). Beim Start der Anwendung werden BPMN, DMN und Formular über
+Das Prozessmodell trägt einen `versionTag` (`0.2.0`; 0.2 propagiert den Fehlergrund vom Error-Boundary-Event). Beim Start der Anwendung werden BPMN, DMN und Formular über
 `@Deployment` bereitgestellt; Camunda legt nur bei geänderten Inhalten eine neue Version an. Laufende Instanzen bleiben
 auf ihrer Version, neue Nachrichten starten die jeweils neueste Version.
 
@@ -171,18 +185,42 @@ Statusänderungen werden als `WorkItemStatusChangedEvent` veröffentlicht und na
 `openplatform.work-item.status-changed`). In 0.1 ist die Zustellung *at-most-once* (Benachrichtigung); kein
 Geschäftszustand hängt davon ab (ADR-0010).
 
-## KI-Architektur (vorbereitet)
+## KI-Architektur (ab 0.2)
 
-- SPI `SpecificationGenerator` (`name`, `version`, `generate`) mit der deterministischen Referenzimplementierung.
-  Auswahl über `openplatform.factory.requirements.generator`.
-- Die Ausgabe eines Generators wird immer vom unabhängigen Validator und der DMN-Entscheidung geprüft.
-- Die geplanten Agenteneigenschaften (Rolle, Arbeitsanweisung, Modell, Fähigkeiten, Werkzeuge, Berechtigungen,
-  Kontext, Kosten- und Zeitlimit, Ein-/Ausgabeformat) werden erst mit dem ersten echten Agenten in 0.2 modelliert
-  (ADR-0006).
+```mermaid
+flowchart LR
+    W["Worker<br/>generate"] --> S["SpecificationService"]
+    S --> G{"Generator<br/>(Konfiguration)"}
+    G -- deterministic --> D["DeterministicSpecificationGenerator"]
+    G -- business-analyst --> BA["BusinessAnalystSpecificationGenerator"]
+    BA --> R["AgentRunner<br/>Kosten-/Zeitlimit, JSON-Ausgabe"]
+    R --> M["LanguageModels<br/>Modellprofil, Preise"]
+    M --> P["Spring AI: OpenAI-kompatibel / Anthropic"]
+    W2["Worker<br/>validate"] --> V["RuleBasedSpecificationValidator<br/>(unabhängig)"]
+    V --> DMN["DMN: KI-Ergebnis → REVIEW"]
+```
+
+| Agenteneigenschaft | Umsetzung 0.2 |
+|---|---|
+| Rolle, Version | Agentenprofil (`openplatform.ai.agents.profiles.<id>`) |
+| Arbeitsanweisung, Ein-/Ausgabeformat | Datei im Klassenpfad, z. B. `agents/business-analyst.md`; Eingabe als JSON in `<input>`-Tags, Ausgabe genau ein JSON-Objekt |
+| Modell | Modellprofil (`openplatform.ai.models.profiles.<name>`): Anbieter, Modell, Basis-URL, API-Key aus der Umgebung, Preise |
+| Fähigkeiten | beschreibend im Profil |
+| Werkzeuge, Berechtigungen | keine Werkzeuge (Profil mit Werkzeugen wird abgelehnt); kein Zugriff auf Plattformzustand (ArchUnit) |
+| Kontext | nur der Auftrag (kein Gedächtnis, kein Wissensspeicher) |
+| Kostenlimit | Prüfung des ungünstigsten Falls vor jedem Modellaufruf |
+| Zeitlimit | für den ganzen Lauf; Job-Timeout des Workers 10 min |
+
+Jeder Agentenlauf wird mit Agent, Version, Anbieter, Modell, Versuchen, Tokens, Kosten und Dauer als
+`specification.provenance` gespeichert und ist über `GET /api/v1/work-items/{id}` abrufbar.
 
 ## Sicherheit
 
 - Keine Zugangsdaten im Repository; `scripts/init-env.sh` erzeugt zufällige Passwörter in `.env`.
 - Alle Ports sind in Docker Compose nur an `127.0.0.1` gebunden.
-- Bekannte Einschränkung 0.1: Die REST-API der Anwendung und die Camunda-API sind lokal **nicht authentifiziert**.
+- API-Keys für Sprachmodelle kommen ausschließlich aus Umgebungsvariablen (`OPENPLATFORM_AI_API_KEY`), die SDKs
+  lesen keine weiteren Umgebungsvariablen. Ohne Profil `ai` wird kein Anbieter kontaktiert.
+- Die Inhalte von Aufträgen werden im Profil `ai` an den konfigurierten Modellanbieter übertragen. Für vertrauliche
+  Inhalte ist ein lokales Modell (OpenAI-kompatibler Server) zu verwenden.
+- Bekannte Einschränkung (seit 0.1): Die REST-API der Anwendung und die Camunda-API sind lokal **nicht authentifiziert**.
   Keycloak/OIDC ist für eine spätere Version geplant (siehe `docs/roadmap.md`).

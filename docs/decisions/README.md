@@ -16,3 +16,5 @@ Nummer; ersetzte ADRs werden nicht gelöscht, sondern auf „Ersetzt durch ADR-x
 | [0009](ADR-0009-fehlerbehandlung.md) | Fehlerbehandlung | Akzeptiert |
 | [0010](ADR-0010-events-ueber-rabbitmq.md) | Statusereignisse über RabbitMQ | Akzeptiert |
 | [0011](ADR-0011-persistenz-und-migrationen.md) | Persistenz mit PostgreSQL, JPA und Flyway | Akzeptiert |
+| [0012](ADR-0012-ki-anbieter-abstraktion.md) | KI-Anbieterabstraktion mit Spring AI | Akzeptiert |
+| [0013](ADR-0013-agentenlaufzeit-und-business-analyst.md) | Kontrollierte Agentenlaufzeit und Agent „Business Analyst“ | Akzeptiert |

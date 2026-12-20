@@ -107,7 +107,55 @@ java -jar org.openplatform.app/target/openplatform.jar
 | `CAMUNDA_GRPC_ADDRESS` / `CAMUNDA_REST_ADDRESS` | `http://localhost:26500` / `http://localhost:8088` | Camunda-Endpunkte |
 | `CAMUNDA_AUTH_METHOD` (+ `CAMUNDA_AUTH_USERNAME/PASSWORD`) | `none` | `none`, `basic` oder `oidc` |
 | `OPENPLATFORM_REVIEW_TIMEOUT` | `PT72H` | Frist für die manuelle Prüfung |
-| `OPENPLATFORM_SPECIFICATION_GENERATOR` | `deterministic` | Name des Spezifikationsgenerators |
+| `OPENPLATFORM_SPECIFICATION_GENERATOR` | `deterministic` | Name des Spezifikationsgenerators (ohne Profil `ai`) |
+
+## KI-Agent „Business Analyst“ aktivieren (optional, ab 0.2)
+
+Standardmäßig erzeugt OpenPlatform Spezifikationen deterministisch, ohne Sprachmodell und ohne Kosten. Den KI-Agenten
+schaltet das Spring-Profil `ai` ein. **Ein kommerzieller Anbieter verursacht Kosten**; den API-Key und den Vertrag
+stellen Sie selbst bereit. Der Inhalt der Aufträge wird an den Anbieter übertragen.
+
+In `.env` eintragen (die Datei wird nie eingecheckt):
+
+```bash
+OPENPLATFORM_SPRING_PROFILES=ai
+OPENPLATFORM_AI_PROVIDER=openai            # openai (auch OpenAI-kompatible Server) oder anthropic
+OPENPLATFORM_AI_MODEL=<Modellname des Anbieters>
+OPENPLATFORM_AI_API_KEY=<Ihr API-Key>
+OPENPLATFORM_AI_PRICE_INPUT_PER_MILLION_TOKENS=<Preis laut Vertrag>
+OPENPLATFORM_AI_PRICE_OUTPUT_PER_MILLION_TOKENS=<Preis laut Vertrag>
+OPENPLATFORM_AI_BUSINESS_ANALYST_COST_LIMIT=0.50   # pro Auftrag, in OPENPLATFORM_AI_CURRENCY
+```
+
+Danach `docker compose up -d --wait openplatform`. Im Log erscheinen beim Start die Zeilen `Model profile [default]
+configured` und `Agent [business-analyst] ... configured`.
+
+Lokales Modell ohne Kosten, z. B. Ollama auf dem Host:
+
+```bash
+OPENPLATFORM_SPRING_PROFILES=ai
+OPENPLATFORM_AI_PROVIDER=openai
+OPENPLATFORM_AI_BASE_URL=http://host.docker.internal:11434/v1
+OPENPLATFORM_AI_MODEL=<lokales Modell>
+OPENPLATFORM_AI_API_KEY=
+```
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `OPENPLATFORM_SPRING_PROFILES` | leer | `ai` aktiviert den Agenten |
+| `OPENPLATFORM_AI_PROVIDER` | `openai` | `openai` oder `anthropic` |
+| `OPENPLATFORM_AI_MODEL` | – (Pflicht im Profil `ai`) | Modellname beim Anbieter |
+| `OPENPLATFORM_AI_BASE_URL` | Anbieter-Standard | Basis-URL, bei `openai` inklusive `/v1` |
+| `OPENPLATFORM_AI_API_KEY` | leer | API-Key (bei `anthropic` Pflicht) |
+| `OPENPLATFORM_AI_PRICE_INPUT_PER_MILLION_TOKENS` / `..._OUTPUT_...` | `0` | Preise; ohne Preise wirkt das Kostenlimit nicht (Warnung im Log) |
+| `OPENPLATFORM_AI_CURRENCY` | `USD` | Währung der Preise und des Kostenlimits |
+| `OPENPLATFORM_AI_BUSINESS_ANALYST_COST_LIMIT` | `0.50` | maximale Kosten je Auftrag |
+| `OPENPLATFORM_AI_BUSINESS_ANALYST_TIME_LIMIT` | `180s` | maximale Dauer je Auftrag (unter 10 min) |
+
+Verhalten: Jede KI-Spezifikation landet nach der Validierung in der **manuellen Prüfung** (Tasklist). Kosten, Modell und
+Token-Verbrauch stehen im WorkItem unter `result.specification.provenance`. Wird ein Limit erreicht oder liefert das
+Modell kein gültiges Ergebnis, endet der Auftrag mit `FAILED` und Grund. Ist der Anbieter nicht erreichbar, entsteht
+nach drei Versuchen ein Incident in Operate, den man nach Behebung dort fortsetzen kann.
 
 ## Fehlerbehebung
 
@@ -119,3 +167,5 @@ java -jar org.openplatform.app/target/openplatform.jar
 | Port belegt | Port in `.env` ändern (z. B. `POSTGRES_HOST_PORT=15432`) |
 | WorkItem bleibt `ACCEPTED` | Camunda nicht erreichbar; `process.lastStartError` in der API-Antwort und `docker compose logs camunda` prüfen. Der Start wird automatisch wiederholt. |
 | WorkItem bleibt `PROCESSING` | Review offen (Tasklist) oder Incident (Operate) |
+| Start bricht mit `openplatform.ai.models.profiles.default.model` ab | Profil `ai` aktiv, aber `OPENPLATFORM_AI_MODEL` fehlt |
+| Incident am Task *Generate specification* | Modellanbieter nicht erreichbar, API-Key falsch oder Rate-Limit; Fehlermeldung in Operate |

@@ -16,7 +16,10 @@
 package org.openplatform.camunda.integration;
 
 import io.camunda.zeebe.model.bpmn.Bpmn;
+import io.camunda.zeebe.model.bpmn.instance.BoundaryEvent;
 import io.camunda.zeebe.model.bpmn.instance.ServiceTask;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeIoMapping;
+import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeOutput;
 import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeTaskDefinition;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +49,19 @@ class ProcessModelTest {
                     .map(t -> t.getSingleExtensionElement(ZeebeTaskDefinition.class).getType())
                     .collect(Collectors.toSet());
             assertThat(jobTypes).containsExactlyInAnyOrderElementsOf(constantsStartingWith("JOB_"));
+        }
+    }
+
+    @Test
+    void generationFailureShouldPropagateReasonToProcess() throws Exception {
+        try (var in = getClass().getResourceAsStream(MODEL)) {
+            var model = Bpmn.readModelFromStream(in);
+            BoundaryEvent boundary = model.getModelElementById("Boundary_GenerationFailed");
+            var mapping = boundary.getSingleExtensionElement(ZeebeIoMapping.class);
+
+            assertThat(mapping).as("output mapping of the error boundary event").isNotNull();
+            assertThat(mapping.getOutputs()).extracting(ZeebeOutput::getTarget)
+                    .contains(ProcessConstants.VAR_FAILURE_REASON);
         }
     }
 

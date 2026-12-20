@@ -19,8 +19,8 @@ import org.openplatform.factory.requirements.Specification;
 import org.openplatform.factory.requirements.SpecificationRequest;
 
 /**
- * Extension point for specification generators. Version 0.1 ships a deterministic, template based generator. In
- * version 0.2 an AI agent (role "Business Analyst") will implement this interface, see ADR-0006.
+ * Extension point for specification generators. Implementations: a deterministic, template based generator
+ * ({@code deterministic}) and the AI agent "Business Analyst" ({@code business-analyst}), see ADR-0006 and ADR-0013.
  * <p>
  * Contract:
  * <ul>

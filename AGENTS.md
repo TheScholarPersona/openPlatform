@@ -33,9 +33,12 @@ Die Regeln liegen in `org.openplatform.core/org.openplatform.core.test.arch` und
 3. Keine zyklischen Abhängigkeiten zwischen Modulen.
 4. Nur `org.openplatform.camunda..` verwendet die Camunda-API. Fachlogik gehört in die Fachmodule, Job Worker
    übersetzen nur zwischen Prozessvariablen und Modul-APIs.
-5. `org.openplatform.factory..` (Generatoren, künftig KI-Agenten) hängt nicht von `org.openplatform.common..` ab:
+5. `org.openplatform.factory..` (Generatoren, KI-Agenten) hängt nicht von `org.openplatform.common..` ab:
    Agenten können weder Zustände ändern noch Ergebnisse speichern noch Qualitätsprüfungen umgehen.
-6. Spring-Beans in `impl` sind nicht `public`; Konstruktorinjektion, keine Feldinjektion; `@Configuration`-Klassen
+6. Nur `org.openplatform.ai.models..` verwendet Spring AI und Anbieter-SDKs (`com.openai..`, `com.anthropic..`);
+   KI-Anbieter bleiben austauschbar (ADR-0012).
+7. `org.openplatform.ai..` hängt weder von Fachmodulen (`common`, `factory`) noch von `camunda` oder `app` ab.
+8. Spring-Beans in `impl` sind nicht `public`; Konstruktorinjektion, keine Feldinjektion; `@Configuration`-Klassen
    enden auf `Configuration`; Logger sind `private static final`.
 
 ## Regeln für Implementierungen
@@ -62,3 +65,9 @@ Die Regeln liegen in `org.openplatform.core/org.openplatform.core.test.arch` und
 - Ergebnisse von Generatoren werden immer unabhängig validiert (`SpecificationValidator`/DMN), nie vom Generator
   selbst.
 - Keine Veröffentlichung von Code und keine Buchung kostenpflichtiger Dienste ohne ausdrückliche Freigabe.
+- KI-Ergebnisse werden immer manuell freigegeben (DMN-Regel `Rule_AiGenerated`, ADR-0013). Diese Regel, Kosten- und
+  Zeitlimits sowie die Plattformregeln der Agentenlaufzeit werden nicht gelockert, um Ergebnisse durchzubringen.
+- Agenten erhalten keine Werkzeuge ohne eigenes ADR mit Berechtigungskonzept. Änderungen an Arbeitsanweisungen
+  (`agents/*.md`) erhöhen die `version` des Agentenprofils.
+- Automatisierte Tests rufen keine echten Modellanbieter auf (Kosten, Nichtdeterminismus); sie verwenden Stubs oder
+  den lokalen Fake-Server. API-Keys kommen nur aus Umgebungsvariablen.
