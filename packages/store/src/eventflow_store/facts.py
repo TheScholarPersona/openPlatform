@@ -159,3 +159,13 @@ def resolve_alerts(conn: psycopg.Connection[Row], *, event_id: uuid.UUID, kind: 
         (at, event_id, kind, ref, ref),
     )
     return cur.rowcount
+
+
+def replay_message(conn: psycopg.Connection[Row], event_id: uuid.UUID, message_id: uuid.UUID, now: datetime) -> bool:
+    """Requeue a parked message with its original ID (consumers stay idempotent through the inbox)."""
+    row = conn.execute("UPDATE outbox SET status = 'PENDING', attempts = 0, next_attempt_at = %s, leased_until = NULL"
+                       " WHERE event_id = %s AND id = %s AND status = 'PARKED' RETURNING id",
+                       (now, event_id, message_id)).fetchone()
+    if row is not None:
+        resolve_alerts(conn, event_id=event_id, kind="MESSAGE_PARKED", ref=str(message_id), at=now)
+    return row is not None

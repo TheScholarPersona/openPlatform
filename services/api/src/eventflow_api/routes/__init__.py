@@ -6,7 +6,8 @@ from fastapi import FastAPI
 
 
 def register(app: FastAPI, prefix: str) -> None:
-    from . import events, orders, session
+    from . import events, live, operations, orders, session
 
-    for module in (session, events, orders):
+    for module in (session, events, orders, live, operations):
         app.include_router(module.router, prefix=prefix)
+    app.include_router(live.ws_router)

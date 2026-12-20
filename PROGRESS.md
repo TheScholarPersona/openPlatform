@@ -100,3 +100,45 @@ another order and observer writes (403), forecast replay (one fact), stale order
 before start, concurrent starts of two orders on a capacity-one person (exactly one 200, one
 `RESOURCE_BUSY`, one open lock), start window, travel time between zones, invitation reuse and expiry,
 editor before/after go-live, cancellation review, hold/resume, audit records.
+
+## Task 03: Messaging
+
+Implemented:
+
+* Facts are appended with their outbox row in the command transaction under the event lock (gap-free
+  per-event sequence, `facts_version` incremented for scheduling-relevant types). `pg_notify` is emitted
+  in the same transaction, so rolled-back commands never notify.
+* Worker dispatcher: leases batches with `FOR UPDATE SKIP LOCKED`, only the lowest pending sequence per
+  event is eligible (ordering), routes by type and schema version to named consumers, records
+  `inbox(consumer, message_id)` in each consumer transaction, retries after 1/5/30/120 s and then parks
+  with an alert; unknown types/schema versions are parked immediately (quarantine) without blocking later
+  messages. Coordinators can pause dispatch, list parked messages and replay with the original ID.
+* Persisted, versioned workflow `replan@1` (RECEIVED → SOLVING → REVIEW → PUBLISHED → AWAITING_ACK →
+  CLOSED, BLOCKED) with explicit transition table; timers persisted in `timers` (wall clock for the
+  300 ms coalescing, run clock for proposal expiry and acknowledgement escalation). Due timers become
+  `TimerExpired` facts and go through the same router. A fresh report during review or solving marks
+  ready proposals STALE and returns the workflow to RECEIVED.
+* Snapshot endpoint (`GET /events/{id}/snapshot`) in a repeatable-read transaction: revision, facts
+  version, sequence, baseline/published/forecast timelines, actuals, alerts, requests, instructions and
+  pending approvals, filtered by role.
+* Live channel `/ws/events/{id}`: session cookie, origin and membership checked before accept; one
+  LISTEN connection per API process fans out cursor invalidations; stale cursors get `resync`.
+* Missed fixed starts raise a `MISSED_COMMITMENT` alert (never mark absent people present).
+* Migration `V003` makes new outbox rows available independent of the database clock.
+
+Evidence (T03 on PostgreSQL 17.7):
+
+```
+$ EVENTFLOW_TEST_DATABASE_URL=… uv run --locked pytest -q
+65 passed
+```
+
+`tests/integration/test_messaging.py`: forecast → workflow → coalescing timer → one queued job pinned to
+revision and facts version; two reports within 300 ms produce one job; replaying the same forecast key
+gives one fact and one version increment; a worker that dies after the consumers committed but before
+acknowledging is restarted after the lease expires and produces no duplicate order transition (one
+`OrderReady`, row version incremented once); unknown type and future schema version are parked and do not
+block later messages, then replayed by ID; retries after exactly 1, 5, 30, 120 s, parked after the fifth
+attempt; paused dispatch; per-event order; role-filtered snapshots; persisted timers fire after a worker
+restart; WebSocket invalidation with cursor, resync for a stale cursor, rejection of foreign origins
+(4403) and inaccessible events (4404).

@@ -112,3 +112,18 @@ BESTMAN = "bestman@eventflow.test"
 OBSERVER = "observer@eventflow.test"
 DJ = "dj@eventflow.test"
 KITCHEN = "kitchen@eventflow.test"
+
+
+@pytest.fixture()
+def worker(pool, wall):
+    from eventflow_worker.loop import Worker
+
+    return Worker(pool, wall=wall, idle_sleep=0.0)
+
+
+def settle(worker, wall, rounds: int = 6) -> None:
+    """Drain the worker, letting coalescing timers (300 ms wall time) expire between rounds."""
+    for _ in range(rounds):
+        worker.drain()
+        wall.advance(seconds=0.35)
+    worker.drain()

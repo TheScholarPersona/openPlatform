@@ -15,6 +15,7 @@ from eventflow_store.db import create_pool
 from eventflow_store.logs import configure
 
 from . import errors
+from .live import Hub
 from .routes import health
 from .settings import Settings
 
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None, *, pool: ConnectionPool | None 
                   docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
     app.state.settings = settings
     app.state.wall = wall
+    app.state.hub = Hub()
     errors.install(app)
     app.include_router(health.router)
     _include_feature_routes(app)
