@@ -1,11 +1,19 @@
 "use client";
 
+import { FileJson, FileSpreadsheet, FlaskConical, MonitorPlay, OctagonAlert, Printer, Radio, Save, ZoomIn } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ConnectionBar } from "../components/ConnectionBar";
 import { ResourceLane } from "../components/ResourceLane";
 import { TimelineRow, type Scale } from "../components/TimelineRow";
+import { Alert } from "../components/ui/alert";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { Card, CardTitle } from "../components/ui/card";
+import { Checkbox } from "../components/ui/checkbox";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { useT } from "../i18n";
 import { post, put } from "../lib/api";
 import type { Connection } from "../lib/live";
@@ -76,52 +84,76 @@ export function PlanView({ snapshot, connection, lastSync, writable, refresh, on
   };
 
   return (
-    <div className="page stack" data-testid="plan-view">
-      <header className="row">
-        <h1>{snapshot.name}</h1>
-        <span className="badge">{snapshot.mode === "rehearsal" ? t("mode.rehearsal") : planning ? t("mode.planning") : t("mode.live")}</span>
-        <span className="muted">{t("live.revision")} {snapshot.revision}</span>
-        <span className="spacer" />
+    <div className="mx-auto max-w-[1440px] space-y-4 p-4" data-testid="plan-view">
+      <header className="flex flex-wrap items-center gap-3">
+        <h1 className="m-0">{snapshot.name}</h1>
+        <Badge variant="muted">{snapshot.mode === "rehearsal" ? t("mode.rehearsal") : planning ? t("mode.planning") : t("mode.live")}</Badge>
+        <span className="text-muted-foreground">{t("live.revision")} {snapshot.revision}</span>
+        <span className="flex-1" />
         <ConnectionBar connection={connection} lastSync={lastSync} />
       </header>
-      <nav className="row no-print" aria-label={t("plan.title")}>
-        {coordinator && planning && <button type="button" className="primary" disabled={!writable} onClick={goLive}>{t("plan.goLive")}</button>}
-        {coordinator && snapshot.mode === "live" && <button type="button" disabled={!writable} onClick={rehearse}>{t("plan.rehearse")}</button>}
-        {onLive && !planning && <button type="button" className="primary" onClick={onLive}>{t("plan.openLive")}</button>}
-        {coordinator && <a className="button" href={`/api/v1/events/${snapshot.eventId}/export.json`} download>{t("plan.exportJson")}</a>}
-        <a className="button" href={`/api/v1/events/${snapshot.eventId}/export.csv`} download>{t("plan.exportCsv")}</a>
-        <Link className="button" href={`/events/${snapshot.eventId}/print`}>{t("plan.print")}</Link>
-        <label className="row">{t("plan.zoom")}
-          <input type="range" min={1} max={6} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
+      <nav className="no-print flex flex-wrap items-center gap-2" aria-label={t("plan.title")}>
+        {coordinator && planning && (
+          <Button type="button" variant="default" disabled={!writable} onClick={goLive}><Radio aria-hidden="true" />{t("plan.goLive")}</Button>
+        )}
+        {coordinator && snapshot.mode === "live" && (
+          <Button type="button" disabled={!writable} onClick={rehearse}><FlaskConical aria-hidden="true" />{t("plan.rehearse")}</Button>
+        )}
+        {onLive && !planning && (
+          <Button type="button" variant="default" onClick={onLive}><MonitorPlay aria-hidden="true" />{t("plan.openLive")}</Button>
+        )}
+        {coordinator && (
+          <Button asChild variant="outline">
+            <a href={`/api/v1/events/${snapshot.eventId}/export.json`} download><FileJson aria-hidden="true" />{t("plan.exportJson")}</a>
+          </Button>
+        )}
+        <Button asChild variant="outline">
+          <a href={`/api/v1/events/${snapshot.eventId}/export.csv`} download><FileSpreadsheet aria-hidden="true" />{t("plan.exportCsv")}</a>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href={`/events/${snapshot.eventId}/print`}><Printer aria-hidden="true" />{t("plan.print")}</Link>
+        </Button>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <ZoomIn className="size-4" aria-hidden="true" />{t("plan.zoom")}
+          <input type="range" min={1} max={6} value={zoom} className="accent-[#1f6f5c]" onChange={(e) => setZoom(Number(e.target.value))} />
         </label>
       </nav>
-      {message && <p role="alert" className="panel">{message}</p>}
+      {message && <Alert variant="destructive" role="alert"><OctagonAlert aria-hidden="true" />{message}</Alert>}
       {editing && (
-        <form className="panel row" onSubmit={save} data-testid="edit-form" aria-label={`${t("plan.edit")}: ${editing.activity.title}`}>
-          <strong>{editing.activity.title}</strong>
-          <label>{t("plan.start")}<input type="datetime-local" value={editing.start} onChange={(e) => setEditing({ ...editing, start: e.target.value })} required /></label>
-          <label>{t("plan.minutes")}<input type="number" min={1} max={1440} value={editing.minutes} onChange={(e) => setEditing({ ...editing, minutes: Number(e.target.value) })} /></label>
-          <label className="row"><input type="checkbox" checked={editing.fixed} onChange={(e) => setEditing({ ...editing, fixed: e.target.checked })} />{t("fixed.badge")}</label>
-          <button type="submit" className="primary" disabled={!writable}>{t("plan.save")}</button>
-          <button type="button" onClick={() => setEditing(null)}>{t("plan.cancel")}</button>
-        </form>
+        <Card>
+          <form className="flex flex-wrap items-end gap-3" onSubmit={save} data-testid="edit-form" aria-label={`${t("plan.edit")}: ${editing.activity.title}`}>
+            <strong className="self-center">{editing.activity.title}</strong>
+            <Label>{t("plan.start")}
+              <Input type="datetime-local" value={editing.start} onChange={(e) => setEditing({ ...editing, start: e.target.value })} required />
+            </Label>
+            <Label>{t("plan.minutes")}
+              <Input type="number" min={1} max={1440} value={editing.minutes} onChange={(e) => setEditing({ ...editing, minutes: Number(e.target.value) })} />
+            </Label>
+            <div className="flex min-h-11 items-center gap-2">
+              <Checkbox id="edit-fixed" checked={editing.fixed} onCheckedChange={(v) => setEditing({ ...editing, fixed: v === true })} />
+              <Label htmlFor="edit-fixed" className="text-base">{t("fixed.badge")}</Label>
+            </div>
+            <Button type="submit" variant="default" disabled={!writable}><Save aria-hidden="true" />{t("plan.save")}</Button>
+            <Button type="button" variant="ghost" onClick={() => setEditing(null)}>{t("plan.cancel")}</Button>
+          </form>
+        </Card>
       )}
-      <section className="panel scroll-x" aria-labelledby="timeline-h">
-        <h2 id="timeline-h">{t("plan.timeline")}</h2>
-        {snapshot.activities.length === 0 && <p className="muted">{t("state.empty")}</p>}
+      <Card className="overflow-x-auto" role="region" aria-labelledby="timeline-h">
+        <CardTitle id="timeline-h" className="mb-2">{t("plan.timeline")}</CardTitle>
+        {snapshot.activities.length === 0 && <p className="text-muted-foreground">{t("state.empty")}</p>}
         {snapshot.activities.map((a) => (
           <TimelineRow key={a.key} activity={a} zone={zone} scale={scale} slack={slackOf(a, snapshot.activities)}
             onEdit={coordinator && planning ? (x) => edit(x) : undefined}
             onDragTo={coordinator && planning ? (x, delta) => edit(x, delta) : undefined} />
         ))}
-      </section>
-      <section className="panel scroll-x" aria-labelledby="matrix-h">
-        <h2 id="matrix-h">{t("plan.resources")}</h2>
+      </Card>
+      <Card className="overflow-x-auto" role="region" aria-labelledby="matrix-h">
+        <CardTitle id="matrix-h" className="mb-2">{t("plan.resources")}</CardTitle>
         {snapshot.resources.map((r) => (
           <ResourceLane key={r.id} name={r.name} capacity={r.capacity} zone={zone} scale={scale}
             activities={snapshot.activities.filter((a) => a.resources.some((x) => x.resourceId === r.id))} />
         ))}
-      </section>
+      </Card>
     </div>
   );
 }

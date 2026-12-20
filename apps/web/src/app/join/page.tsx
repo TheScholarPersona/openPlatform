@@ -2,6 +2,12 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { UserPlus } from "lucide-react";
+import { Alert } from "../../components/ui/alert";
+import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import { useT } from "../../i18n";
 import { post, setCsrf } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -29,14 +35,18 @@ function Join() {
   };
 
   return (
-    <div className="page narrow">
-      <form className="panel stack" onSubmit={submit} aria-labelledby="join-h">
-        <h1 id="join-h">{t("join.title")}</h1>
-        <label>{t("join.name")}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></label>
-        <label>{t("join.password")}<input type="password" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>
-        {error && <p role="alert" className="badge danger">{t("join.invalid")}</p>}
-        <button type="submit" className="primary" disabled={!token}>{t("join.submit")}</button>
-      </form>
+    <div className="mx-auto max-w-[480px] p-4 pt-10">
+      <Card className="p-6">
+        <form className="space-y-4" onSubmit={submit} aria-labelledby="join-h">
+          <h1 id="join-h" className="m-0">{t("join.title")}</h1>
+          <Label>{t("join.name")}<Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></Label>
+          <Label>{t("join.password")}
+            <Input type="password" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+          </Label>
+          {error && <Alert variant="destructive" role="alert">{t("join.invalid")}</Alert>}
+          <Button type="submit" variant="default" className="w-full" disabled={!token}><UserPlus aria-hidden="true" />{t("join.submit")}</Button>
+        </form>
+      </Card>
     </div>
   );
 }

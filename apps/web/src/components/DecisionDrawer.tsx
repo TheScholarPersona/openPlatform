@@ -1,15 +1,22 @@
 "use client";
 
+import { OctagonAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { get, newKey, post } from "../lib/api";
 import type { ProposalDetail, Snapshot } from "../lib/types";
 import { ApprovalBar } from "./ApprovalBar";
 import { PlanDiff } from "./PlanDiff";
+import { Alert } from "./ui/alert";
+import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 
-/** Side-by-side proposal comparison. Focus moves into the drawer and returns on close. */
-export function DecisionDrawer({ snapshot, writable, onClose, onDone }: {
-  snapshot: Snapshot; writable: boolean; onClose: () => void; onDone: (message: string) => void;
+/**
+ * Side-by-side proposal comparison in a modal sheet (Radix Dialog): focus moves to the title on open, is
+ * trapped while open and returns to the opener on close; Esc closes. `dark` renders it in live colors.
+ */
+export function DecisionDrawer({ snapshot, writable, onClose, onDone, dark = false }: {
+  snapshot: Snapshot; writable: boolean; onClose: () => void; onDone: (message: string) => void; dark?: boolean;
 }) {
   const { t, tError } = useT();
   const proposals = snapshot.pendingApprovals ?? [];
@@ -19,23 +26,7 @@ export function DecisionDrawer({ snapshot, writable, onClose, onDone }: {
   const [busy, setBusy] = useState(false);
   const [baseline] = useState({ revision: snapshot.revision, factsVersion: snapshot.factsVersion });
   const heading = useRef<HTMLHeadingElement>(null);
-  const opener = useRef<Element | null>(null);
   const key = useRef(newKey());
-
-  // Parents re-render every second (clock) and pass a new onClose each time: keep the latest in a ref so focus
-  // moves into the drawer once on open and back to the opener once on close, never in between.
-  const closeRef = useRef(onClose);
-  useEffect(() => { closeRef.current = onClose; }, [onClose]);
-  useEffect(() => {
-    opener.current = document.activeElement;
-    heading.current?.focus();
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("keydown", esc);
-      (opener.current as HTMLElement | null)?.focus?.();
-    };
-  }, []);
 
   useEffect(() => {
     if (!selected) return;
@@ -66,29 +57,30 @@ export function DecisionDrawer({ snapshot, writable, onClose, onDone }: {
   };
 
   return (
-    <aside className="drawer panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title" data-testid="decision-drawer">
-      <div className="row">
-        <h2 id="drawer-title" tabIndex={-1} ref={heading}>{t("live.review")}</h2>
-        <span className="spacer" />
-        <button type="button" onClick={onClose}>{t("decision.close")}</button>
-      </div>
-      {proposals.length === 0 && <p>{t("decision.none")}</p>}
-      {proposals.length > 1 && (
-        <div className="row" role="tablist">
-          {proposals.map((p) => (
-            <button key={p.proposalId} type="button" role="tab" aria-selected={selected === p.proposalId}
-              onClick={() => setSelected(p.proposalId)}>{t("decision.title", { rank: p.rank })}</button>
-          ))}
-        </div>
-      )}
-      {error && <p role="alert" className="badge danger">{error}</p>}
-      {detail && (
-        <>
-          <PlanDiff detail={detail} snapshot={snapshot} />
-          <ApprovalBar detail={detail} zone={snapshot.timezone} stale={stale} busy={busy} writable={writable}
-            onPublish={publish} onReject={reject} onPreview={() => heading.current?.scrollIntoView()} />
-        </>
-      )}
-    </aside>
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent closeLabel={t("decision.close")} className={dark ? "live" : undefined} data-testid="decision-drawer"
+        aria-describedby={undefined}
+        onOpenAutoFocus={(e) => { e.preventDefault(); heading.current?.focus(); }}>
+        <SheetTitle ref={heading} tabIndex={-1} className="m-0 pr-32 text-2xl font-semibold">{t("live.review")}</SheetTitle>
+        {proposals.length === 0 && <p>{t("decision.none")}</p>}
+        {proposals.length > 1 && (
+          <Tabs value={selected ?? undefined} onValueChange={setSelected} activationMode="manual">
+            <TabsList aria-label={t("live.review")}>
+              {proposals.map((p) => (
+                <TabsTrigger key={p.proposalId} value={p.proposalId}>{t("decision.title", { rank: p.rank })}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        )}
+        {error && <Alert variant="destructive" role="alert"><OctagonAlert aria-hidden="true" />{error}</Alert>}
+        {detail && (
+          <>
+            <PlanDiff detail={detail} snapshot={snapshot} />
+            <ApprovalBar detail={detail} zone={snapshot.timezone} stale={stale} busy={busy} writable={writable}
+              onPublish={publish} onReject={reject} onPreview={() => heading.current?.scrollIntoView()} />
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -2,6 +2,12 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { LogIn } from "lucide-react";
+import { Alert } from "../../components/ui/alert";
+import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import { useT } from "../../i18n";
 import { typed, setCsrf } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -30,14 +36,20 @@ function Login() {
   };
 
   return (
-    <div className="page narrow">
-      <form className="panel stack" onSubmit={submit} aria-labelledby="login-h">
-        <h1 id="login-h">{t("login.title")}</h1>
-        <label>{t("login.email")}<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-        <label>{t("login.password")}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
-        {error && <p role="alert" className="badge danger">{t("login.failed")}</p>}
-        <button type="submit" className="primary" disabled={busy}>{t("login.submit")}</button>
-      </form>
+    <div className="mx-auto max-w-[480px] p-4 pt-10">
+      <Card className="p-6">
+        <form className="space-y-4" onSubmit={submit} aria-labelledby="login-h">
+          <h1 id="login-h" className="m-0">{t("login.title")}</h1>
+          <Label>{t("login.email")}
+            <Input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </Label>
+          <Label>{t("login.password")}
+            <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </Label>
+          {error && <Alert variant="destructive" role="alert">{t("login.failed")}</Alert>}
+          <Button type="submit" variant="default" className="w-full" disabled={busy}><LogIn aria-hidden="true" />{t("login.submit")}</Button>
+        </form>
+      </Card>
     </div>
   );
 }

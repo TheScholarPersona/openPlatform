@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AppHeader } from "../components/AppHeader";
 import { ServiceWorker } from "../components/ServiceWorker";
+import { Toaster } from "../components/ui/sonner";
 import { SessionProvider } from "../lib/session";
 import "./globals.css";
 
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AppHeader />
           <main>{children}</main>
         </SessionProvider>
+        <Toaster />
         <ServiceWorker />
       </body>
     </html>

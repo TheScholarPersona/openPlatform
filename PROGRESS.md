@@ -432,3 +432,24 @@ Screenshots were checked during development and are not committed:
 * **Locales:** English and German only, without professional translation review.
 * **Production readiness:** the blueprint does not certify production readiness, and neither does this
   pilot.
+
+## Follow-up: UI component libraries
+
+The web client now uses Tailwind CSS v4, shadcn/ui-style components on Radix UI, lucide-react and sonner
+(ADR 0007, with licenses). Design tokens, test ids, accessible names and labels are unchanged.
+
+Fixed on the way: a language chosen in the header while `GET /session` was still pending was replaced by
+the stored locale when the session arrived (flaky `access.spec.ts` "locale switch and keyboard-only
+approval"). `apps/web/src/lib/session.tsx` now keeps that choice and stores it with `PUT /session/locale`.
+The test was not changed.
+
+Commands and evidence:
+
+* `cd apps/web && npm run typecheck && npm run lint && npm run build`: clean.
+* `cd tests/e2e && npx playwright test --trace off --repeat-each=3`: 60 passed, 12 skipped (the skips are the
+  desktop-only walkthroughs in the mobile project, as before).
+* `make clean && make verify && make perf && make backup-check`: `verify: all gates passed`, perf 30/30
+  feasible, backup check OK (28 tables, 1292 rows).
+* `pytest -q`: 112 passed, 1 deselected.
+
+Unverified: no automated axe audit and no screen-reader test after the migration (as in Task 06).

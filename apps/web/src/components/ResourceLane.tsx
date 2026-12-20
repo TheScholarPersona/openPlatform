@@ -1,9 +1,11 @@
+import { AlertTriangle } from "lucide-react";
 import { useT } from "../i18n";
 import { hhmm, minutesBetween } from "../lib/time";
 import type { Activity } from "../lib/types";
-import type { Scale } from "./TimelineRow";
+import { cn } from "../lib/utils";
+import { trackStyle, type Scale } from "./TimelineRow";
 
-/** One resource with its assignments; overlapping slots on capacity-one resources are flagged. */
+/** One resource with its assignments; overlapping slots beyond capacity are flagged (icon + text, not color alone). */
 export function ResourceLane({ name, capacity, activities, zone, scale }: {
   name: string; capacity: number; activities: Activity[]; zone: string; scale: Scale;
 }) {
@@ -18,15 +20,17 @@ export function ResourceLane({ name, capacity, activities, zone, scale }: {
     if (overlapping > capacity) collisions.add(x.activity.key);
   }
   return (
-    <div className="lane" data-testid={`lane-${name}`}>
-      <div className="lane-name">{name}</div>
-      <div className="timeline-track" style={{ width: scale.minutes * scale.pxPerMinute }}>
+    <div className="grid grid-cols-1 items-center gap-2 py-1 min-[601px]:grid-cols-[160px_auto]" data-testid={`lane-${name}`}>
+      <div className="font-medium">{name}</div>
+      <div className="relative h-7" style={trackStyle(scale)}>
         {items.map(({ activity: a, start, end }) => (
-          <div key={a.key} className={`bar lane-bar ${collisions.has(a.key) ? "collision" : ""}`}
-            title={`${a.title} ${hhmm(start, zone)}–${hhmm(end, zone)}`}
+          <div key={a.key} title={`${a.title} ${hhmm(start, zone)}–${hhmm(end, zone)}`}
+            className={cn("absolute top-1 flex h-5 items-center gap-1 overflow-hidden whitespace-nowrap rounded bg-[#1f6f5c] px-1 text-xs text-white",
+              collisions.has(a.key) && "bg-destructive outline-2 outline-ink")}
             style={{ left: minutesBetween(scale.start, start) * scale.pxPerMinute,
               width: Math.max(minutesBetween(start, end) * scale.pxPerMinute, 4) }}>
-            <span className="lane-text">{a.title}{collisions.has(a.key) ? ` · ⚠ ${t("plan.collision")}` : ""}</span>
+            {collisions.has(a.key) && <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />}
+            <span>{a.title}{collisions.has(a.key) ? ` · ${t("plan.collision")}` : ""}</span>
           </div>
         ))}
       </div>

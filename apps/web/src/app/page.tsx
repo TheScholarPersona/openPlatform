@@ -1,8 +1,14 @@
 "use client";
 
+import { ArrowRight, CalendarDays, CheckCircle2, Eye, FlaskConical, OctagonAlert, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Alert } from "../components/ui/alert";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { Card, CardTitle } from "../components/ui/card";
+import { Input, Textarea } from "../components/ui/input";
 import { useT } from "../i18n";
 import { get, newKey, post } from "../lib/api";
 import { useSession } from "../lib/session";
@@ -47,35 +53,44 @@ export default function Home() {
   const changeText = (value: string) => { setText(value); setPreview(null); setError(null); key.current = newKey(); };
   const onFile = async (file: File | undefined) => { if (file) changeText(await file.text()); };
 
-  if (!session) return <p className="page">{t("state.loading")}</p>;
+  if (!session) return <p className="p-4">{t("state.loading")}</p>;
   return (
-    <div className="page stack">
+    <div className="mx-auto max-w-[1440px] space-y-4 p-4">
       <h1>{t("events.title")}</h1>
-      {events === null && <p>{t("state.loading")}</p>}
-      {events?.length === 0 && <p className="muted">{t("events.empty")}</p>}
-      <ul className="plain stack" data-testid="events">
+      {events === null && <p className="text-muted-foreground">{t("state.loading")}</p>}
+      {events?.length === 0 && <p className="text-muted-foreground">{t("events.empty")}</p>}
+      <ul className="m-0 list-none space-y-2 p-0" data-testid="events">
         {events?.map((e) => (
-          <li key={e.eventId} className="panel row">
-            <strong>{e.name}</strong>
-            {e.mode === "rehearsal" && <span className="badge">{t("mode.rehearsal")}</span>}
-            <span className="muted">{full(e.windowStart, e.timezone, locale)}</span>
-            <span className="badge">{t(`role.${e.role}` as "role.coordinator")}</span>
-            <span className="spacer" />
-            <Link className="button primary" href={`/events/${e.eventId}`}>{t("events.open")}</Link>
+          <li key={e.eventId}>
+            <Card className="flex flex-wrap items-center gap-3">
+              <CalendarDays className="size-5 text-muted-foreground" aria-hidden="true" />
+              <strong>{e.name}</strong>
+              {e.mode === "rehearsal" && <Badge variant="warn"><FlaskConical aria-hidden="true" />{t("mode.rehearsal")}</Badge>}
+              <span className="text-muted-foreground">{full(e.windowStart, e.timezone, locale)}</span>
+              <Badge variant="muted">{t(`role.${e.role}` as "role.coordinator")}</Badge>
+              <span className="flex-1" />
+              <Button asChild variant="default"><Link href={`/events/${e.eventId}`}>{t("events.open")}<ArrowRight aria-hidden="true" /></Link></Button>
+            </Card>
           </li>
         ))}
       </ul>
-      <section className="panel stack" aria-labelledby="import-h">
-        <h2 id="import-h">{t("events.import")}</h2>
-        <input type="file" accept="application/json,.json" onChange={(e) => void onFile(e.target.files?.[0])} />
-        <textarea rows={6} value={text} onChange={(e) => changeText(e.target.value)} aria-label={t("events.import")} />
-        <div className="row">
-          <button type="button" onClick={doPreview} disabled={!text}>{t("events.preview")}</button>
-          <button type="button" className="primary" onClick={create} disabled={!preview}>{t("events.create")}</button>
+      <Card className="space-y-3" role="region" aria-labelledby="import-h">
+        <CardTitle id="import-h">{t("events.import")}</CardTitle>
+        <Input type="file" accept="application/json,.json" className="cursor-pointer bg-transparent text-foreground"
+          aria-label={t("events.importFile")} onChange={(e) => void onFile(e.target.files?.[0])} />
+        <Textarea rows={6} value={text} onChange={(e) => changeText(e.target.value)} aria-label={t("events.import")} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={doPreview} disabled={!text}><Eye aria-hidden="true" />{t("events.preview")}</Button>
+          <Button type="button" variant="default" onClick={create} disabled={!preview}><Plus aria-hidden="true" />{t("events.create")}</Button>
         </div>
-        {preview && <p role="status" data-testid="preview">{t("events.previewSummary", { name: preview.name, activities: preview.activities, resources: preview.resources, fixed: preview.fixed.join(", ") || "–" })}</p>}
-        {error && <p role="alert" className="badge danger" data-testid="import-error">{error}</p>}
-      </section>
+        {preview && (
+          <Alert variant="info" role="status" data-testid="preview">
+            <CheckCircle2 aria-hidden="true" />
+            {t("events.previewSummary", { name: preview.name, activities: preview.activities, resources: preview.resources, fixed: preview.fixed.join(", ") || "–" })}
+          </Alert>
+        )}
+        {error && <Alert variant="destructive" role="alert" data-testid="import-error"><OctagonAlert aria-hidden="true" />{error}</Alert>}
+      </Card>
     </div>
   );
 }

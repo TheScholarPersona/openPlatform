@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { I18nProvider, type Locale } from "../i18n";
 import { call, setCsrf } from "./api";
@@ -25,6 +25,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSessionState] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [fallbackLocale, setFallbackLocale] = useState<Locale>("en");
+  // a language chosen while the session is still loading must win over the stored one, not be overwritten by it
+  const chosenWhileLoading = useRef<Locale | null>(null);
   const router = useRouter();
   const path = usePathname();
 
@@ -37,8 +39,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     call<Session>("GET", "/session").then((r) => {
       if (!alive) return;
-      setFallbackLocale(browserLocale());
-      if (r.ok && r.data) setSession(r.data);
+      const chosen = chosenWhileLoading.current;
+      chosenWhileLoading.current = null;
+      setFallbackLocale(chosen ?? browserLocale());
+      if (r.ok && r.data) {
+        const loaded = r.data;
+        setSession(chosen && chosen !== loaded.locale ? { ...loaded, locale: chosen } : loaded);
+        if (chosen && chosen !== loaded.locale) void call("PUT", "/session/locale", { locale: chosen });
+      }
       else if (!PUBLIC.some((p) => path.startsWith(p))) router.replace(`/login?next=${encodeURIComponent(path)}`);
       setLoading(false);
     });
@@ -54,10 +62,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [router, setSession]);
 
   const setLocale = useCallback(async (locale: Locale) => {
-    if (!session) { setFallbackLocale(locale); return; }
+    if (!session) {
+      setFallbackLocale(locale);
+      if (loading) chosenWhileLoading.current = locale;
+      return;
+    }
     const r = await call("PUT", "/session/locale", { locale });
     if (r.ok) setSessionState({ ...session, locale });
-  }, [session]);
+  }, [session, loading]);
 
   const locale = session?.locale ?? fallbackLocale;
   return (

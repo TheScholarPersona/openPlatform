@@ -2,6 +2,9 @@
 
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { Loader2, OctagonAlert, RotateCw } from "lucide-react";
+import { Alert } from "../../../components/ui/alert";
+import { Button } from "../../../components/ui/button";
 import { useT } from "../../../i18n";
 import { useLive } from "../../../lib/live";
 import { ControlRoom } from "../../../views/ControlRoom";
@@ -19,13 +22,22 @@ export default function EventPage() {
   if (error && !snapshot) {
     const denied = error.status === 403 || error.status === 404;
     return (
-      <div className="page" role="alert" data-testid="event-error">
-        <p>{denied ? t("state.denied") : t("state.error")}</p>
-        {!denied && <button type="button" onClick={() => void live.refresh()}>{t("state.retry")}</button>}
+      <div className="mx-auto max-w-[720px] p-4">
+        <Alert variant="destructive" role="alert" data-testid="event-error">
+          <OctagonAlert aria-hidden="true" />
+          <span className="flex-1">{denied ? t("state.denied") : t("state.error")}</span>
+          {!denied && <Button type="button" onClick={() => void live.refresh()}><RotateCw aria-hidden="true" />{t("state.retry")}</Button>}
+        </Alert>
       </div>
     );
   }
-  if (!snapshot) return <p className="page" aria-busy="true">{t("state.loading")}</p>;
+  if (!snapshot) {
+    return (
+      <p className="mx-auto flex max-w-[1440px] items-center gap-2 p-4 text-muted-foreground" aria-busy="true">
+        <Loader2 className="size-5 animate-spin" aria-hidden="true" />{t("state.loading")}
+      </p>
+    );
+  }
 
   const props = { snapshot, connection: live.connection, lastSync: live.lastSync, writable: live.writable, refresh: live.refresh };
   if (snapshot.role === "observer") return <ObserverView {...props} />;
