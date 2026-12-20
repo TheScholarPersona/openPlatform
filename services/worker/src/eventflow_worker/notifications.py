@@ -34,7 +34,7 @@ def changed_assignments(conn: psycopg.Connection[Row], event_id: uuid.UUID, revi
         JOIN activities a ON a.id = n.activity_id
         JOIN orders ord ON ord.event_id = n.event_id AND ord.activity_id = n.activity_id
         LEFT JOIN slots o ON o.event_id = n.event_id AND o.revision = %(prev)s AND o.activity_id = n.activity_id
-        WHERE n.event_id = %(event)s AND n.revision = %(rev)s AND ord.state NOT IN ('DONE', 'CANCELLED')
+        WHERE n.event_id = %(event)s AND n.revision = %(rev)s AND ord.state NOT IN ('ACTIVE', 'DONE', 'CANCELLED')
           AND (o.activity_id IS NULL OR o.start_at <> n.start_at OR o.end_at <> n.end_at)
         ORDER BY n.start_at, a.key
         """, {"event": event_id, "rev": revision, "prev": previous}).fetchall()

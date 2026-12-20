@@ -54,7 +54,9 @@ class EventNotFound(LookupError):
 
 
 def lock_event(conn: psycopg.Connection[Row], event_id: uuid.UUID) -> Row:
-    row = conn.execute("SELECT * FROM events WHERE id = %s FOR UPDATE", (event_id,)).fetchone()
+    # NO KEY UPDATE serialises all writers of the event but does not conflict with the KEY SHARE locks that
+    # foreign keys (e.g. the idempotency record) take on the event row, which would otherwise deadlock.
+    row = conn.execute("SELECT * FROM events WHERE id = %s FOR NO KEY UPDATE", (event_id,)).fetchone()
     if row is None:
         raise EventNotFound(str(event_id))
     return row

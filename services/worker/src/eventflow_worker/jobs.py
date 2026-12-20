@@ -18,13 +18,13 @@ from typing import Any
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from eventflow_domain.proposal import build_payload, expires_at
 from eventflow_domain.timeutil import iso_utc
 from eventflow_store.clock import WallClock, run_now
 from eventflow_store.db import Row, transaction
 from eventflow_store.facts import append_fact, lock_event
 from eventflow_store.problem import ProblemMapping, RunState, load_state, to_problem
 
-from .proposals import build_payload, expires_at
 from .solver import SolveResult, solve
 
 log = logging.getLogger("eventflow.jobs")

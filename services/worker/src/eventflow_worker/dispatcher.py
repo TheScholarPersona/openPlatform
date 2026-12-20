@@ -38,6 +38,7 @@ ROUTES: dict[str, tuple[str, ...]] = {
     "OrderCancelled": ("replan",),
     "OrderResumed": ("replan",),
     "ClockChanged": ("replan",),
+    "PlanEdited": ("replan",),
     "ProposalReady": ("review",),
     "ProposalBlocked": ("blocked",),
     "ProposalRejected": ("rejected",),

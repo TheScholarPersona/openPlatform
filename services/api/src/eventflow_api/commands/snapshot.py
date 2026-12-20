@@ -132,8 +132,10 @@ def _build(conn: psycopg.Connection[Row], event_id: uuid.UUID, member: Membershi
                           " AND run_id = %s ORDER BY created_at DESC LIMIT 1", (event_id, run["id"])).fetchone()
         snapshot["workflow"] = ({"id": str(wf["id"]), "state": wf["state"], "version": wf["version"],
                                  "updatedAt": iso_utc(wf["updated_at"])} if wf else None)
+        # created_at follows the run clock (may be frozen); finished_at (wall clock) breaks ties, open jobs first
         job = conn.execute("SELECT id, status, outcome, result, created_at FROM jobs WHERE event_id = %s"
-                           " ORDER BY created_at DESC LIMIT 1", (event_id,)).fetchone()
+                           " AND run_id = %s ORDER BY created_at DESC, finished_at DESC NULLS FIRST LIMIT 1",
+                           (event_id, run["id"])).fetchone()
         snapshot["lastJob"] = ({"jobId": str(job["id"]), "status": job["status"], "outcome": job["outcome"],
                                 "explanation": (job["result"] or {}).get("explanation")} if job else None)
         snapshot["acknowledgements"] = [

@@ -217,3 +217,70 @@ All checks passed! / Success: no issues found in 48 source files
 
 Not yet verified: solver timing on the reference host (perf test in Task 06). The Compose images still
 contain the Task 03 worker until the next `make up`.
+
+## Task 05: Coordination
+
+Implemented (ADR 0005), all under `/api/v1/events/{eventId}`:
+
+* `POST /requests`: validated, stays `PENDING`, `ActivityRequested`. Open to coordinators and
+  contributors.
+* `POST /proposals`: on-demand recompute (202 + `jobId`), attached to the open replan workflow.
+* `GET /jobs/{id}`: status, outcome, candidate IDs and explanation.
+* `GET /proposals/{id}`: changes with reason and old/new times, consent list, headline, impacted
+  assignments (contributors and their changed items) and expiry.
+* `POST /proposals/{id}/approve`: the publish transaction with independent re-validation.
+* `POST /proposals/{id}/reject`: reason required.
+* `POST /notifications/{id}/ack`: recipient-only and idempotent.
+* `POST /rollback`: forward-only, as a new validated proposal.
+* `PUT /dependencies`: live rule change after a blocker. `PlanEdited` now routes to replan.
+* Instructions are no longer created for running work. `lock_event` uses `FOR NO KEY UPDATE` (fixes a
+  deadlock found by T04). The snapshot's `lastJob` breaks ties deterministically when the run clock is
+  frozen.
+
+Evidence:
+
+```
+$ EVENTFLOW_TEST_DATABASE_URL=… uv run --locked pytest -q
+105 passed in 22.46s
+$ uv run --locked ruff check . && uv run --locked mypy
+All checks passed! / Success: no issues found in 50 source files
+```
+
+`tests/integration/test_coordination.py`:
+
+* **Three-session walkthrough** (photographer reports, best man requests, coordinator approves; DJ,
+  kitchen, father and best man acknowledge):
+  * revision 2 matches `expectedStarts`;
+  * nobody receives an instruction before approval;
+  * each (recipient, order) receives exactly one instruction;
+  * the kitchen only gets cake, and the 18:00 dinner instruction stands;
+  * the same Idempotency-Key replays the approval; a new key gets 409;
+  * acknowledging someone else's instruction is 403;
+  * the workflow closes after the last acknowledgement;
+  * the request becomes a planned order.
+* **T04:**
+  * Two proposals from the same revision approved in parallel give exactly `[200, 409]` and one
+    revision increment. This was repeated five times; the first run found the deadlock fixed above.
+  * A newer forecast before approval gives `409 STALE_STATE` with a refresh link, the proposal becomes
+    STALE and nothing is published.
+  * An error injected after `PlanPublished` but before commit leaves revision 1, no facts and no
+    instructions; the proposal stays approvable.
+* **Access:** observers and contributors cannot read or approve proposals (403). Rejection needs a
+  reason. After rejecting all proposals the workflow is CLOSED, revision 1 still holds and the delay is
+  still visible.
+* **Consent:** a proposal with a shortened item needs explicit consent (422 without it, 200 with it).
+* **Expiry:** after 120 s on the run clock the result is `409 PROPOSAL_EXPIRED`; the timer marks the
+  proposal EXPIRED and raises a `PROPOSALS_EXPIRED` alert.
+* **Acknowledgement expiry (T06):** after 2 minutes every unacknowledged instruction raises
+  `ACK_MISSING` (fallback "manual contact"); an acknowledgement resolves its alert.
+* **Crash:** a worker crash after the notification consumer commits, but before ack, creates no
+  duplicate instructions after restart.
+* **Blocked story:** a rule change "group 5 min before dinner" leads to BLOCKED with explanation
+  `PRECEDENCE group>dinner lag 5`, a contributor may not change rules (403), correcting the rule leads
+  back to REVIEW, and a cycle is rejected (422).
+* **Rollback:**
+  * While the shoot overruns, rolling back to revision 1 gives `409 ROLLBACK_INVALID`.
+  * After the report is corrected, the rollback is a proposal; once approved it becomes revision 3 with
+    the timing of revision 1, and revision 2 stays in the history.
+
+Not verified here: the browser UI for these steps (Task 06).
