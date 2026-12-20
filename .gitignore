@@ -26,3 +26,6 @@ evidence/tmp/
 # Local build environment
 docker/certs/*.crt
 docker-compose.override.yml
+
+# Local database dumps (scripts/backup-restore-check.sh)
+backups/

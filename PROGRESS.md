@@ -284,3 +284,151 @@ All checks passed! / Success: no issues found in 50 source files
     the timing of revision 1, and revision 2 stays in the history.
 
 Not verified here: the browser UI for these steps (Task 06).
+
+## Task 06: Pilot
+
+Implemented (ADR 0006):
+
+* **Web app** (`apps/web`, Next.js 16, React 19, TypeScript strict with `noUncheckedIndexedAccess`):
+  * login, invitation acceptance, event list with JSON import (preview with validation, then create);
+  * dark control room for coordinators: running and next items with forecast chips, alerts,
+    acknowledgement status of the published revision, blocked view with explanation and rule-change
+    form, recompute, pending requests, "Dispatch paused" banner;
+  * decision drawer: side-by-side diff, plain-language consequences, affected people, explicit consent,
+    separate Preview / Publish / Reject, focus management and Esc;
+  * mobile view for contributors: Start, +5/+15/+30 or custom remaining time with the resulting end
+    shown before confirming, Done, instructions with acknowledgement, request form;
+  * observer view (read-only);
+  * plan view: zoomable timeline, resource matrix with collision marks, edit form, go-live,
+    rehearsal copy, JSON/CSV export, printable run sheet (`/events/{id}/print`).
+* **Live updates:** snapshot plus WebSocket invalidation, refetch on every invalidation or `resync`,
+  writes only while live, offline detection and backoff reconnect.
+* **PWA:** manifest, shell-only service worker (never `/api`), offline page.
+* **Localization:** English and German with identical keys (type-checked), plural rules, event time
+  zone, locale stored per user; API error codes are translated.
+* **Typed API contract:** `make openapi` exports `apps/web/src/api/openapi.json` and generates
+  `schema.d.ts`. `tests/contract/test_openapi_current.py` fails if the committed spec is outdated.
+* **Operations:** `scripts/ops.py` (pause/resume dispatch, list and replay parked messages, rollback
+  proposal, clock, snapshot and export), `scripts/backup-restore-check.sh` (`make backup-check`),
+  `docs/RUNBOOK.md`, `docs/DEMO.md`. The snapshot now reports `dispatchPaused`.
+* **Measurements:** `tests/perf/test_pipeline_perf.py` (`make perf`, marker `perf`, excluded from
+  `make test`) writes `evidence/perf-latest.json`.
+* Build: web rewrites are fixed at build time, so `API_INTERNAL_URL` and `NEXT_PUBLIC_WS_BASE` are
+  Docker build arguments.
+
+Defects found and fixed in this task:
+
+* With a frozen run clock (rehearsals, demos) all workflows have the same `created_at`, and the
+  snapshot could show an older CLOSED workflow instead of the open one. The perf run found this (28 of 30
+  runs timed out). The snapshot now prefers the open workflow. Regression test:
+  `test_snapshot_shows_the_open_workflow_when_a_frozen_clock_ties_creation_times` (fails without the
+  fix).
+* The decision drawer moved focus back to its heading on every parent render (the clock re-renders
+  every second), so keyboard users could lose the Publish button. Focus now moves once on open and back
+  once on close.
+* The E2E locale test left the coordinator's stored locale on German when it failed, which broke every
+  later test. The locale is now always restored.
+* Log redaction had no test. `tests/unit/test_logs.py` now covers fields, nested headers, e-mail
+  addresses in messages and in exception text.
+* JSON import:
+  * invalid JSON showed an untranslated "JSON";
+  * a create retried after editing the text reused the idempotency key.
+
+  Errors are now translated and name the invalid field, every text change gets a new key, and the E2E
+  test covers invalid JSON, an unknown resource and the valid path.
+* Rehearsal isolation had no test. `tests/integration/test_pilot.py` covers it: a copy with a simulated
+  clock and new IDs; only the coordinator is a member; a full replan and publish in the rehearsal leaves the
+  original's revision, facts, sequence and notifications unchanged and notifies nobody. Rehearsals,
+  dispatch control, message listing and the clock are coordinator-only.
+
+Evidence (final gate from a clean state on the committed code; `make clean` removes the data volume):
+
+```
+$ make clean && make verify && make perf && make backup-check
+ruff: All checks passed! / mypy: Success: no issues found in 51 source files
+web: ESLint and tsc clean; production build inside the web image (docker compose build)
+pytest: 112 passed, 1 deselected (perf) in 21.94s
+playwright: 20 passed, 4 skipped (35.5s)         # multi-session specs run only in the desktop project
+verify: all gates passed
+perf: 1 passed in 33.46s                          # evidence/perf-latest.json
+backup-check: OK 28 tables, 1291 rows, migrations and fact sequences identical
+exit=0
+
+$ cd tests/e2e && npx playwright test --trace off --repeat-each=3     # stability, before the import fix
+60 passed, 12 skipped (1.8m)                     # no flaky test in three repetitions
+```
+
+T05 (access and recovery) in the browser, `tests/e2e/specs/access.spec.ts`:
+
+* a contributor cannot mutate another order (403);
+* foreign events are not listed and not readable;
+* expired and unknown invitations are rejected;
+* going offline disables writes, a change made in another browser is visible after reconnecting (fresh
+  snapshot);
+* switching to German and approving with the keyboard only (Tab/Enter) works.
+
+The observer case (no proposals, no write controls) is in the same file. `walkthrough.spec.ts` runs the
+reference wedding with four sessions:
+
+* exactly one instruction for the kitchen (cake, in German);
+* published times equal `expectedStarts`;
+* the coordinator sees the acknowledgement live.
+
+The blocked case shows its explanation and offers no publish path. `views.spec.ts` covers:
+
+* the plan view at 360/768/1440 px without horizontal page overflow;
+* touch targets of at least 44 px on mobile;
+* CSV export and the run sheet;
+* the JSON import preview (invalid → errors; valid → create).
+
+Performance (`evidence/perf-latest.json`, ACCEPTANCE_CRITERIA "Performance targets"; 30 runs, 50
+activities, 15 resources, 1 solver thread, 4 CPUs in this container, local PostgreSQL in Docker):
+
+| Measure | p50 | p95 | max | Target p95 |
+|---|---|---|---|---|
+| Forecast received → reviewable proposal | 0.575 s | 0.669 s | 0.695 s | < 3 s |
+| Approval → connected client refreshed | 0.069 s | 0.115 s | 0.17 s | < 2 s |
+
+Timeouts 0; outcomes FEASIBLE 30 (no infeasible run in this series). The first figure includes the 300 ms
+coalescing window. Measured in-process (API app with a real WebSocket session and a worker thread, both
+on the database in Docker), not through the browser.
+
+Recovery, run by hand against the Compose stack:
+
+* **Worker restart:** with the worker stopped, a +45 report was accepted (202) and shown as a
+  forecast. The workflow stayed `RECEIVED` and the revision unchanged. After `docker compose start worker`
+  the proposals were reviewable after 2.4 s.
+* **Pause/resume and replay:** run through `scripts/ops.py`, and covered by integration tests.
+* **Manual restore procedure (RUNBOOK):** run once into a scratch database. The app role could read it
+  and was still denied `UPDATE` on `audit`.
+
+Screenshots were checked during development and are not committed:
+
+* control room;
+* decision drawer;
+* mobile view;
+* plan view;
+* control room with acknowledgements and the dispatch-paused banner.
+
+### Known limitations and unverified behavior
+
+* **No deployment:** nothing was deployed and no real person was contacted. Notifications exist only
+  in the app; there is no e-mail, SMS or push. TLS, a reverse proxy for API and WebSocket on one origin, and
+  secure cookies over HTTPS are documented but not run here (local http uses `COOKIE_SECURE=false`).
+* **Measurements:** these are from a 4-CPU sandbox container. There was no browser in the measured
+  path, and there are no measurements for larger events or for concurrent events.
+* **Infeasible runs:** the solver time limit (2 s) caps the infeasible path, but its p95 was not
+  measured separately because the perf series produced no infeasible case. Unit and integration tests
+  cover infeasible explanations.
+* **Missing UI:** rollback and message replay have no buttons. They are available through the API and
+  `scripts/ops.py` (RUNBOOK).
+* **Stale proposals in the drawer:** if a proposal becomes stale while the decision drawer is open, the
+  drawer says so and blocks publishing, but does not switch to the newer proposals itself; close and
+  reopen it.
+* **Offline use:** the service worker caches only the shell. There is no offline reading of plans by
+  design (ADR 0006); the printed run sheet is the fallback.
+* **Accessibility:** checked through keyboard-only E2E paths, focus management, labels and contrast in
+  screenshots. No automated axe audit and no screen-reader test were run.
+* **Locales:** English and German only, without professional translation review.
+* **Production readiness:** the blueprint does not certify production readiness, and neither does this
+  pilot.

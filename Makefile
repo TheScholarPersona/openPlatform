@@ -47,8 +47,7 @@ test: env ## Unit, contract and PostgreSQL integration tests
 	EVENTFLOW_TEST_DATABASE_URL=$(TEST_DB_URL) $(UV) run --locked pytest -q
 
 e2e: up ## Browser tests (desktop and mobile) against the running stack
-	$(COMPOSE) run --rm -e SEED_PASSWORD api eventflow-seed --force >/dev/null
-	cd tests/e2e && npm ci --silent && npx playwright test
+	cd tests/e2e && npm ci --silent --no-audit --no-fund && npx playwright test --trace off
 
 verify: lint test e2e ## Full gate: lint, tests, browser tests
 	@echo "verify: all gates passed"
@@ -61,7 +60,7 @@ backup-check: ## Dump the database and restore it into an isolated database
 	./scripts/backup-restore-check.sh
 
 openapi: ## Export OpenAPI and regenerate the typed web client
-	$(UV) run --locked python -m eventflow_api.openapi > apps/web/src/api/openapi.json
+	$(UV) run --locked python -m eventflow_api.openapi apps/web/src/api/openapi.json
 	cd apps/web && npm run --silent gen:api
 
 clean: ## Remove the stack including the data volume

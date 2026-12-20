@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { AppHeader } from "../components/AppHeader";
+import { ServiceWorker } from "../components/ServiceWorker";
+import { SessionProvider } from "../lib/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,7 +15,13 @@ export const viewport: Viewport = { themeColor: "#102723", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <SessionProvider>
+          <AppHeader />
+          <main>{children}</main>
+        </SessionProvider>
+        <ServiceWorker />
+      </body>
     </html>
   );
 }

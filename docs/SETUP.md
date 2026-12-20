@@ -53,3 +53,16 @@ Put the proxy CA bundle at `docker/certs/ca.crt` (ignored by Git) and pass proxy
 
 `make test` (unit + PostgreSQL integration), `make lint`, `make e2e`, `make verify`, `make dev` (host
 processes with reload), `make down`, `make clean` (removes the data volume).
+
+## Browser tests, measurements and backups
+
+* `make e2e` installs `tests/e2e` with `npm ci` and runs Playwright (desktop 1440 px and Pixel 7) against the
+  running stack. It needs Chromium for Playwright: `npx playwright install chromium` once, or set
+  `PLAYWRIGHT_BROWSERS_PATH` to an existing installation. Tests seed fresh copies of the reference wedding
+  through `docker compose exec api eventflow-seed --force`.
+* `make perf` runs 30 replans of a 50-activity, 15-resource example against the local database and writes
+  `evidence/perf-latest.json` (p50/p95/max, timeouts, outcomes, host).
+* `make backup-check` dumps the database to `backups/` (ignored by Git) and verifies a restore in an
+  isolated database.
+
+Operations (pause dispatch, replay, recovery, printed fallback): `docs/RUNBOOK.md`. Demo: `docs/DEMO.md`.

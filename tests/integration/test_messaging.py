@@ -165,13 +165,16 @@ def test_failures_retry_with_backoff_then_park(wedding, users, db, pool, wall):
 
 def test_paused_dispatch_holds_messages(wedding, users, db, worker, wall):
     coord = users(COORD)
+    assert coord.get(f"/events/{wedding}/snapshot").json()["dispatchPaused"] is False
     coord.post(f"/events/{wedding}/dispatch", {"paused": True})
+    assert coord.get(f"/events/{wedding}/snapshot").json()["dispatchPaused"] is True
     forecast(users(PHOTO), wedding, order_ids(db, wedding)["shoot"], 45)
     settle(worker, wall)
     assert q(db, "SELECT count(*) AS n FROM outbox WHERE event_id = %s AND status = 'PENDING'", wedding)[0]["n"] >= 1
     coord.post(f"/events/{wedding}/dispatch", {"paused": False})
     settle(worker, wall)
     assert q(db, "SELECT count(*) AS n FROM outbox WHERE event_id = %s AND status = 'PENDING'", wedding)[0]["n"] == 0
+    assert coord.get(f"/events/{wedding}/snapshot").json()["dispatchPaused"] is False
 
 
 def test_per_event_order_is_preserved(wedding, users, db, worker, wall):

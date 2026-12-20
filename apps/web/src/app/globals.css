@@ -78,3 +78,64 @@ th, td { text-align: left; padding: var(--space); border-bottom: 1px solid var(-
   .no-print { display: none !important; }
   body, .live { background: #fff; color: #000; }
 }
+
+/* Layout and components */
+.app-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); padding: var(--space) calc(var(--space) * 2);
+  border-bottom: 1px solid var(--line); background: var(--panel); }
+.brand { font-weight: 700; letter-spacing: 0.08em; text-decoration: none; color: var(--ink); }
+.spacer { flex: 1; }
+.small { font-size: 14px; }
+.big { font-size: 24px; font-weight: 600; }
+.mono { font-variant-numeric: tabular-nums; }
+.narrow { max-width: 480px; }
+.plain { list-style: none; padding: 0; margin: 0; }
+.plain li { padding: var(--space) 0; }
+label { display: inline-flex; flex-direction: column; gap: 4px; }
+label.row { flex-direction: row; }
+.button { display: inline-flex; align-items: center; text-decoration: none; }
+.button.primary { background: var(--ink); color: var(--ivory); }
+.badge.warn { color: var(--ink); background: var(--gold); border-color: var(--gold); }
+.min-h { min-height: calc(100vh - 62px); }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: calc(var(--space) * 2); }
+.live-header { display: flex; flex-wrap: wrap; gap: calc(var(--space) * 3); align-items: flex-end; }
+.connection { font-size: 14px; padding: 4px 8px; border-radius: var(--radius); }
+.connection.disconnected { background: var(--danger); color: #fff; font-weight: 600; }
+.connection.connecting { background: var(--gold); color: var(--ink); }
+.scroll-x { overflow-x: auto; }
+.timeline-row { display: grid; grid-template-columns: minmax(220px, 320px) auto auto; gap: var(--space);
+  align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.timeline-track { position: relative; height: 28px; background: repeating-linear-gradient(90deg, transparent 0 59px, var(--line) 59px 60px); }
+.bar { position: absolute; top: 4px; height: 20px; border-radius: 4px; background: var(--accent); touch-action: none; }
+.bar.fixed { background: var(--gold); border: 2px solid var(--ink); }
+.bar.active { background: var(--mint); border: 2px solid var(--ink); }
+.bar.done { background: #9fb3ad; }
+.bar.forecast { background: transparent; border: 2px dashed var(--danger); }
+.lane { display: grid; grid-template-columns: 160px auto; gap: var(--space); align-items: center; padding: 4px 0; }
+.lane-bar { overflow: hidden; color: #fff; font-size: 12px; padding: 0 4px; white-space: nowrap; }
+.lane-bar.collision { background: var(--danger); outline: 2px solid var(--ink); }
+.alerts { list-style: none; padding: 0; }
+.alert { display: flex; gap: var(--space); align-items: center; flex-wrap: wrap; padding: var(--space);
+  border-left: 4px solid var(--gold); margin-bottom: var(--space); }
+.alert.critical { border-left-color: #e57373; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 100vw); overflow-y: auto; z-index: 10;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35); border-radius: 0; }
+tr.changed { background: #fdf3df; box-shadow: inset 4px 0 0 var(--gold); }
+.live tr.changed { background: rgba(235, 200, 145, 0.16); }
+.consequence { font-size: 18px; }
+.mobile { max-width: 520px; margin: 0 auto; padding: var(--space); display: flex; flex-direction: column; gap: var(--space); }
+.mobile button { min-height: 56px; font-size: 18px; }
+.wide { width: 100%; }
+.wrap-3 > button { flex: 1; }
+.acklist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space); }
+.acklist li { display: flex; gap: var(--space); align-items: center; justify-content: space-between;
+  background: var(--panel); border: 2px solid var(--gold); border-radius: var(--radius); padding: var(--space); }
+@media (max-width: 600px) {
+  .timeline-row { grid-template-columns: 1fr; }
+  .timeline-track { display: none; }
+  .lane { grid-template-columns: 1fr; }
+  .lane .timeline-track { display: block; }
+}
+@media print {
+  .app-header, .connection { display: none !important; }
+  .print-sheet table { font-size: 12pt; }
+}

@@ -17,6 +17,7 @@ from eventflow_domain.timeutil import iso_utc
 from eventflow_store.clock import WallClock
 from eventflow_store.db import Row
 from eventflow_store.problem import load_state, request_key, to_problem
+from eventflow_store.workflow import OPEN_STATES
 
 from ..context import Membership
 
@@ -96,6 +97,7 @@ def _build(conn: psycopg.Connection[Row], event_id: uuid.UUID, member: Membershi
     snapshot: dict[str, Any] = {
         "eventId": str(event_id), "name": event["name"], "timezone": event["timezone"], "mode": event["mode"],
         "role": role, "runId": str(run["id"]), "runStatus": run["status"],
+        "dispatchPaused": bool(event["dispatch_paused"]),
         "clock": {"mode": run["clock_mode"], "rate": int(run["clock_rate"]), "now": iso_utc(now)},
         "serverTime": iso_utc(wall()),
         "revision": event["current_revision"], "factsVersion": event["facts_version"], "sequence": event["last_seq"],
@@ -128,8 +130,10 @@ def _build(conn: psycopg.Connection[Row], event_id: uuid.UUID, member: Membershi
         snapshot["pendingApprovals"] = [_proposal_summary(r) for r in conn.execute(
             "SELECT * FROM proposals WHERE event_id = %s AND run_id = %s AND status = 'READY' ORDER BY created_at,"
             " rank", (event_id, run["id"]))]
+        # created_at follows the run clock, which may be frozen: the open workflow (at most one) wins ties
         wf = conn.execute("SELECT id, state, version, context, updated_at FROM workflows WHERE event_id = %s"
-                          " AND run_id = %s ORDER BY created_at DESC LIMIT 1", (event_id, run["id"])).fetchone()
+                          " AND run_id = %s ORDER BY state = ANY(%s) DESC, created_at DESC LIMIT 1",
+                          (event_id, run["id"], list(OPEN_STATES))).fetchone()
         snapshot["workflow"] = ({"id": str(wf["id"]), "state": wf["state"], "version": wf["version"],
                                  "updatedAt": iso_utc(wf["updated_at"])} if wf else None)
         # created_at follows the run clock (may be frozen); finished_at (wall clock) breaks ties, open jobs first

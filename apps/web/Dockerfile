@@ -7,7 +7,10 @@ RUN if [ -f /certs/ca.crt ]; then export NODE_EXTRA_CA_CERTS=/certs/ca.crt; fi; 
 
 FROM node:22-alpine AS build
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
+# Rewrites and NEXT_PUBLIC_* values are fixed at build time in Next.js.
+ARG API_INTERNAL_URL=http://api:8000
+ARG NEXT_PUBLIC_WS_BASE=
+ENV NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=$API_INTERNAL_URL NEXT_PUBLIC_WS_BASE=$NEXT_PUBLIC_WS_BASE
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

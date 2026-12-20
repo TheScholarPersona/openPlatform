@@ -78,11 +78,12 @@ services:
       context: apps/web
       additional_contexts:
         certs: docker/certs
+      args:
+        # build-time values (Next.js rewrites and public env are compiled into the bundle)
+        API_INTERNAL_URL: http://api:8000
+        NEXT_PUBLIC_WS_BASE: ws://localhost:${EVENTFLOW_API_PORT:-8000}
     image: eventflow-web:0.1.0
     restart: unless-stopped
-    environment:
-      API_INTERNAL_URL: http://api:8000
-      NEXT_PUBLIC_WS_BASE: ws://localhost:${EVENTFLOW_API_PORT:-8000}
     depends_on:
       api:
         condition: service_healthy

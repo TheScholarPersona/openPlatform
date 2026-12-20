@@ -327,3 +327,21 @@ def test_forward_only_rollback_is_a_new_validated_revision(wedding, users, db, w
     group = _ids(db, wedding, "activities")["group"]
     assert rev3[group] == rev1[group]
     assert q(db, "SELECT count(*) AS n FROM slots WHERE event_id = %s AND revision = 2", wedding)[0]["n"] > 0
+
+
+def test_snapshot_shows_the_open_workflow_when_a_frozen_clock_ties_creation_times(wedding, users, db, worker, wall):
+    coord, snap = _to_review(db, wedding, users, worker, wall, extra=False)
+    assert _approve(coord, wedding, snap, snap["pendingApprovals"][0]["proposalId"]).status_code == 200
+    settle(worker, wall)
+    with psycopg.connect(db) as conn:  # acknowledgements are not needed for this: close it the way acks would
+        conn.execute("UPDATE workflows SET state = 'CLOSED' WHERE event_id = %s", (wedding,))
+    forecast(users(PHOTO), wedding, order_ids(db, wedding)["shoot"], 50)
+    settle(worker, wall)
+    with psycopg.connect(db) as conn:  # a frozen run clock (rehearsal, rate 0) stamps both rows alike
+        conn.execute("UPDATE workflows SET created_at = (SELECT min(created_at) FROM workflows WHERE event_id = %s)"
+                     " WHERE event_id = %s", (wedding, wedding))
+    states = sorted(r["state"] for r in q(db, "SELECT state FROM workflows WHERE event_id = %s", wedding))
+    assert len(states) == 2 and "CLOSED" in states
+    open_state = next(s for s in states if s != "CLOSED")
+    for _ in range(5):
+        assert coord.get(f"/events/{wedding}/snapshot").json()["workflow"]["state"] == open_state
