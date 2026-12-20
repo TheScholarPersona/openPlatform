@@ -26,6 +26,8 @@ must stay unchanged. Only freely accessible dependencies may be used.
 * **The decision drawer is a Radix Dialog (Sheet).** Radix provides the focus trap, Escape and focus
   return; on open, focus moves to the drawer title. The drawer portals outside the page, so it gets the
   `live` class when opened from the control room.
+* **Automated accessibility audit:** `tests/e2e/specs/a11y.spec.ts` checks every view with axe-core
+  (WCAG 2.0/2.1 A and AA) as part of `make verify`.
 * **Native `<select>` stays** (styled as `NativeSelect`). It is accessible on phones without extra code, and
   the E2E tests select options by label.
 
@@ -41,6 +43,7 @@ must stay unchanged. Only freely accessible dependencies may be used.
 | tailwind-merge | 3.7.3 | MIT |
 | lucide-react | 1.94.0 | ISC |
 | sonner | 2.0.8 | MIT |
+| @axe-core/playwright (E2E tests only, not shipped) | 4.14.1 | MPL-2.0 |
 
 ## Consequences
 

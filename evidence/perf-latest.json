@@ -8,15 +8,15 @@
     "cpus": 4
   },
   "forecastToReviewableSeconds": {
-    "p50": 0.612,
-    "p95": 0.676,
-    "max": 0.705,
+    "p50": 0.548,
+    "p95": 0.6,
+    "max": 0.605,
     "samples": 30
   },
   "approvalToClientRefreshSeconds": {
-    "p50": 0.07,
-    "p95": 0.089,
-    "max": 0.096,
+    "p50": 0.05,
+    "p95": 0.061,
+    "max": 0.118,
     "samples": 30
   },
   "timeouts": 0,

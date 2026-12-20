@@ -452,4 +452,31 @@ Commands and evidence:
   feasible, backup check OK (28 tables, 1292 rows).
 * `pytest -q`: 112 passed, 1 deselected.
 
-Unverified: no automated axe audit and no screen-reader test after the migration (as in Task 06).
+Unverified at that point: no automated accessibility audit (see the next section).
+
+## Follow-up: automated accessibility audit
+
+`tests/e2e/specs/a11y.spec.ts` runs axe-core (`@axe-core/playwright`, WCAG 2.0/2.1 A and AA rules) on every
+view in the state a user sees it: login, invitation, event list, control room (live and with a pending
+review), decision drawer, plan view, run sheet, mobile view (also with a pending end time) and observer
+view, at desktop and mobile width. It is part of `make verify`.
+
+Findings and fixes:
+
+* **Decision drawer tabs:** with several proposals, each tab's `aria-controls` pointed to a panel that was
+  not in the DOM (critical, `aria-valid-attr-value`). The proposal detail now sits in Radix `TabsContent`
+  panels; inactive panels stay mounted and hidden.
+* **Tab order:** Radix makes a tab panel a tab stop by default. The first run of the full suite showed that
+  this put an extra stop before the approval controls (`access.spec.ts`, keyboard-only approval). The
+  panel is now `tabIndex=-1`, so Tab goes from the tab list straight to the consents and buttons, as
+  before. The test was not changed.
+
+Commands and evidence:
+
+* `cd tests/e2e && npx playwright test --trace off specs/access.spec.ts specs/a11y.spec.ts --repeat-each=3`:
+  39 passed, 9 skipped (desktop-only tests in the mobile project).
+* `make clean && make verify && make perf && make backup-check`: `verify: all gates passed` (E2E 25 passed,
+  5 skipped), perf passed, backup check OK (28 tables, 1662 rows).
+
+Still unverified: axe checks only what rules can detect. There was no screen-reader test and no manual
+review by people who rely on assistive technology.

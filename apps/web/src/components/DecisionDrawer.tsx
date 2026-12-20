@@ -9,7 +9,7 @@ import { ApprovalBar } from "./ApprovalBar";
 import { PlanDiff } from "./PlanDiff";
 import { Alert } from "./ui/alert";
 import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
-import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 /**
  * Side-by-side proposal comparison in a modal sheet (Radix Dialog): focus moves to the title on open, is
@@ -56,6 +56,14 @@ export function DecisionDrawer({ snapshot, writable, onClose, onDone, dark = fal
     if (r.ok) onDone(t("decision.reject")); else setError(tError(r.error?.code));
   };
 
+  const body = detail && (
+    <>
+      <PlanDiff detail={detail} snapshot={snapshot} />
+      <ApprovalBar detail={detail} zone={snapshot.timezone} stale={stale} busy={busy} writable={writable}
+        onPublish={publish} onReject={reject} onPreview={() => heading.current?.scrollIntoView()} />
+    </>
+  );
+
   return (
     <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
       <SheetContent closeLabel={t("decision.close")} className={dark ? "live" : undefined} data-testid="decision-drawer"
@@ -63,23 +71,23 @@ export function DecisionDrawer({ snapshot, writable, onClose, onDone, dark = fal
         onOpenAutoFocus={(e) => { e.preventDefault(); heading.current?.focus(); }}>
         <SheetTitle ref={heading} tabIndex={-1} className="m-0 pr-32 text-2xl font-semibold">{t("live.review")}</SheetTitle>
         {proposals.length === 0 && <p>{t("decision.none")}</p>}
-        {proposals.length > 1 && (
+        {error && <Alert variant="destructive" role="alert"><OctagonAlert aria-hidden="true" />{error}</Alert>}
+        {proposals.length > 1 ? (
           <Tabs value={selected ?? undefined} onValueChange={setSelected} activationMode="manual">
             <TabsList aria-label={t("live.review")}>
               {proposals.map((p) => (
                 <TabsTrigger key={p.proposalId} value={p.proposalId}>{t("decision.title", { rank: p.rank })}</TabsTrigger>
               ))}
             </TabsList>
+            {/* every tab needs its panel in the DOM (aria-controls); inactive panels stay mounted but hidden.
+                The panel itself is not a tab stop: Tab goes from the tab list straight to the approval controls. */}
+            {proposals.map((p) => (
+              <TabsContent key={p.proposalId} value={p.proposalId} forceMount tabIndex={-1} className="mt-4 data-[state=inactive]:hidden">
+                {p.proposalId === selected && body}
+              </TabsContent>
+            ))}
           </Tabs>
-        )}
-        {error && <Alert variant="destructive" role="alert"><OctagonAlert aria-hidden="true" />{error}</Alert>}
-        {detail && (
-          <>
-            <PlanDiff detail={detail} snapshot={snapshot} />
-            <ApprovalBar detail={detail} zone={snapshot.timezone} stale={stale} busy={busy} writable={writable}
-              onPublish={publish} onReject={reject} onPreview={() => heading.current?.scrollIntoView()} />
-          </>
-        )}
+        ) : body}
       </SheetContent>
     </Sheet>
   );
