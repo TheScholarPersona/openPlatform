@@ -6,7 +6,8 @@ import hashlib
 import hmac
 import json
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
@@ -54,6 +55,13 @@ class Membership:
 
 def pool(request: Request) -> ConnectionPool:
     return request.app.state.pool
+
+
+@contextmanager
+def read_conn(request: Request) -> Iterator[psycopg.Connection[Row]]:
+    """Connection for read-only requests (autocommit off, rolled back on exit)."""
+    with pool(request).connection() as conn:
+        yield cast(psycopg.Connection[Row], conn)
 
 
 def settings(request: Request) -> Settings:

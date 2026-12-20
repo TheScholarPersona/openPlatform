@@ -6,5 +6,7 @@ from fastapi import FastAPI
 
 
 def register(app: FastAPI, prefix: str) -> None:
-    """Attach feature routers. Added task by task."""
-    del app, prefix
+    from . import events, orders, session
+
+    for module in (session, events, orders):
+        app.include_router(module.router, prefix=prefix)

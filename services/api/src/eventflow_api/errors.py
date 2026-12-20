@@ -82,3 +82,10 @@ def install(app: FastAPI) -> None:
     async def _unexpected(_: Request, exc: Exception) -> JSONResponse:
         log.exception("unhandled error", extra={"correlationId": correlation_id.get()})
         return JSONResponse(body("INTERNAL_ERROR", "Unexpected error"), status_code=500)
+
+
+def current_correlation() -> uuid.UUID | None:
+    try:
+        return uuid.UUID(correlation_id.get())
+    except ValueError:
+        return None
