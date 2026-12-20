@@ -142,3 +142,78 @@ block later messages, then replayed by ID; retries after exactly 1, 5, 30, 120 s
 attempt; paused dispatch; per-event order; role-filtered snapshots; persisted timers fire after a worker
 restart; WebSocket invalidation with cursor, resync for a stale cursor, rejection of foreign origins
 (4403) and inaccessible events (4404).
+
+## Task 04: Scheduling
+
+Implemented (ADR 0004):
+
+* `eventflow_worker.solver`: CP-SAT model with optional intervals, frozen actuals, active work blocking
+  through its forecast, fixed equalities, precedence with lag, NoOverlap/Cumulative, reified travel for
+  mobile resources, and present successors requiring present predecessors. Input checks
+  (`CYCLIC_DEPENDENCY`, `UNKNOWN_RESOURCE`, `UNKNOWN_DEPENDENCY`, `DEMAND_EXCEEDS_CAPACITY`,
+  `MISSING_TRAVEL_PATH`). Lexicographic passes with pinned optima, up to three distinct alternatives,
+  timeout handling (`UNKNOWN` or `optimal=false`), and an assumption-group explanation that is minimised
+  and re-verified.
+* Each candidate is checked by the independent validator (`eventflow_domain.validator`) before it is
+  stored.
+* `eventflow_worker.jobs`: lease, stale check, solve outside the transaction, then an atomic write of
+  proposals plus `ProposalReady` or `ProposalBlocked`. The existing consumers move the workflow to
+  REVIEW (with an expiry timer) or BLOCKED (with a `PLAN_BLOCKED` alert).
+* `eventflow_worker.proposals`: per-candidate payload with all slots, changes (reason, old/new, displaced
+  minutes, resources), `requiresConsent` for omitted or shortened work, and a headline (delays,
+  added/omitted/shortened items, fixed starts kept, slack before each fixed start). Expiry is the
+  configured time or the next affected start.
+* Solver input comes only from the database plan, facts and pending requests (`eventflow_store.problem`).
+  `expectedStarts` from the fixture appears in assertions only.
+
+Evidence:
+
+```
+$ uv run --locked pytest -q tests/unit/test_solver.py
+22 passed in 0.46s
+$ EVENTFLOW_TEST_DATABASE_URL=… uv run --locked pytest -q
+93 passed in 13.05s
+$ uv run --locked ruff check . && uv run --locked mypy
+All checks passed! / Success: no issues found in 48 source files
+```
+
+* **T01** (`tests/unit/test_solver.py`, `tests/integration/test_scheduling.py`):
+  * Without changes the baseline is valid and nothing has to move.
+  * Forecast plus request: the best candidate matches `expectedStarts` exactly (shoot 16:00, group
+    17:30, dinner 18:00, speech 19:30, extra 19:45, game 19:55, cake 20:25, dance 21:00).
+  * It is optimal, nothing is dropped or shortened, there are 5 minutes of slack before the dance, and
+    both fixed starts are kept.
+  * The same holds end to end through the worker on PostgreSQL: the proposal stays READY, the workflow
+    is in REVIEW, the revision is unchanged and nothing is published.
+  * Blocked variant (lag 5 on group→dinner): INFEASIBLE with a verified explanation
+    `{ACTIVE_FORECAST shoot, FIXED_START dinner, MIN_DURATION group, PRECEDENCE group>dinner lag 5}`.
+  * A 50-minute overrun is INFEASIBLE through the worker: the workflow is BLOCKED, a `PLAN_BLOCKED`
+    alert is open and there are no proposals. Corrected input returns the workflow to REVIEW and
+    resolves the alert.
+* **T02:**
+  * A 5-minute couple transfer from garden to hall is INFEASIBLE (explanation includes `TRAVEL couple`
+    and `FIXED_START dinner`).
+  * With a 0-minute transfer, group and dinner abut exactly.
+  * Capacity 1 never overlaps; a pool of 2 runs two items in parallel.
+  * The concurrent-start race was already shown in Task 02.
+* **T06:**
+  * Missing travel path and cycles give `INVALID_INPUT`.
+  * Unknown resource and excess demand are rejected.
+  * Spring-forward and fall-back nights count elapsed minutes.
+  * Crossing midnight keeps the order.
+  * A 50-activity, 15-resource problem with a 50 ms budget yields `UNKNOWN` or a validated, non-optimal
+    result, never an invalid one.
+  * An impossible fixed start (before now, or past the horizon) is INFEASIBLE and never moved.
+  * Active work is not truncated and done work stays frozen.
+  * Optional work is dropped before mandatory work, and only with a dropped count.
+  * Shortening happens only when needed and only down to the minimum.
+  * A required request is never dropped silently (explanation `REQUEST`).
+  * The solver does not mutate its input.
+  * Cancellation with successors (`SUCCESSORS_REQUIRE_REVIEW`) was covered in Task 02. Acknowledgement
+    expiry follows in Task 05 with the publish path.
+* Stale results (`test_scheduling.py`): a newer report before the job finishes marks the job STALE and
+  writes no proposals. A fresh report during review marks READY proposals STALE. An expired job lease
+  lets a second worker finish exactly once (one `ProposalReady`).
+
+Not yet verified: solver timing on the reference host (perf test in Task 06). The Compose images still
+contain the Task 03 worker until the next `make up`.
