@@ -1,6 +1,7 @@
 """Independent arithmetic checks only. Run with Python 3 without -O."""
-from pathlib import Path
 import json
+from pathlib import Path
+
 data=json.loads(Path(__file__).with_name('DEMO_WEDDING.json').read_text())
 def minute(t):
     h,m=map(int,t.split(':'))

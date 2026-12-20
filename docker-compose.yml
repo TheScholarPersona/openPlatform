@@ -1,0 +1,93 @@
+# Local stack: web, api, worker, db. All ports bind to 127.0.0.1. Values come from .env
+# (scripts/init-env.sh). No external services.
+name: eventflow
+
+x-python: &python
+  build:
+    context: .
+    dockerfile: docker/python.Dockerfile
+    additional_contexts:
+      certs: docker/certs
+  image: eventflow-python:0.1.0
+  restart: unless-stopped
+  environment: &python-env
+    DATABASE_URL: postgresql://eventflow_app:${EVENTFLOW_APP_PASSWORD:?run scripts/init-env.sh}@db:5432/eventflow
+    ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+    COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  db:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: eventflow
+      POSTGRES_USER: eventflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh}
+      EVENTFLOW_APP_PASSWORD: ${EVENTFLOW_APP_PASSWORD:?run scripts/init-env.sh}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${EVENTFLOW_DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventflow -d eventflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *python
+    restart: "no"
+    command: ["eventflow-migrate"]
+    environment:
+      <<: *python-env
+      DATABASE_URL: postgresql://eventflow:${POSTGRES_PASSWORD}@db:5432/eventflow
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *python
+    command: ["eventflow-api"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${EVENTFLOW_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health/ready', timeout=2).status == 200 else 1)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *python
+    command: ["eventflow-worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "eventflow-worker", "--health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: apps/web
+      additional_contexts:
+        certs: docker/certs
+    image: eventflow-web:0.1.0
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      NEXT_PUBLIC_WS_BASE: ws://localhost:${EVENTFLOW_API_PORT:-8000}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${EVENTFLOW_WEB_PORT:-3000}:3000"
+
+volumes:
+  db-data:

@@ -1,0 +1,24 @@
+[project]
+name = "eventflow-worker"
+version = "0.1.0"
+description = "EVENTFLOW worker: outbox dispatch, routing, workflows, timers and CP-SAT scheduling"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "eventflow-domain",
+    "eventflow-store",
+    "ortools>=9.15,<9.16",
+]
+
+[project.scripts]
+eventflow-worker = "eventflow_worker.main:run"
+
+[tool.uv.sources]
+eventflow-domain = { workspace = true }
+eventflow-store = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eventflow_worker"]
